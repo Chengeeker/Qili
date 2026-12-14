@@ -1,5 +1,5 @@
 // Run against the actual GitHub Actions artifact in workerd and ephemeral D1.
-import { Miniflare } from 'miniflare'
+import { Miniflare, convertV4MiniflareOptions } from 'miniflare'
 import { randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { strict as assert } from 'node:assert'
@@ -8,10 +8,10 @@ import { promisify } from 'node:util'
 
 const token = () => randomBytes(32).toString('hex')
 const bindings = {SETUP_TOKEN:token(), SECRET_KEY:token()}
-const mf = new Miniflare({
-  host:'127.0.0.1', port:0, modules:true, scriptPath:'dist/index.js',
+const mf = new Miniflare(convertV4MiniflareOptions({
+  host:'127.0.0.1', port:0, cf:false, modules:true, scriptPath:'dist/index.js',
   compatibilityDate:'2026-05-01', d1Databases:['DB'], bindings,
-})
+}))
 try {
   const base = (await mf.ready).origin
   const db = await mf.getD1Database('DB')

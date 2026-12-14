@@ -18,6 +18,7 @@
     "saxes": "^6.0.0"
   },
   "devDependencies": {
+    "miniflare": "5.20261127.0-beta",
     "wrangler": "^4.169.0"
   }
 }
