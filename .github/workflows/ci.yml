@@ -1,0 +1,41 @@
+name: Verify and bundle
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+        env:
+          WRANGLER_SEND_METRICS: "false"
+      - name: Exercise bundled Worker with isolated D1
+        run: node test/bundle.mjs
+      - name: Record artifact checksums
+        run: |
+          cd dist
+          sha256sum index.js > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qili-worker
+          path: |
+            dist/index.js
+            dist/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 14

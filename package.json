@@ -1,0 +1,23 @@
+{
+  "name": "qili-caldav",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "栖历 · Personal CalDAV service on Cloudflare Workers and D1",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.16"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "build": "wrangler deploy --dry-run --outdir dist",
+    "dev": "wrangler dev"
+  },
+  "dependencies": {
+    "ical.js": "^2.2.1",
+    "saxes": "^6.0.0"
+  },
+  "devDependencies": {
+    "wrangler": "^4.169.0"
+  }
+}

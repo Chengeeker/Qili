@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f9f8f3">
+  <meta name="referrer" content="no-referrer">
+  <title>栖历 · Qili</title>
+  <link rel="icon" href="/qili.svg" type="image/svg+xml">
+  <link rel="preload" as="image" href="/dawn.webp">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="phone" viewBox="0 0 24 24"><rect x="5.5" y="2" width="13" height="20" rx="3"/><path d="M11 18.5h2"/></symbol>
+    <symbol id="upload" viewBox="0 0 24 24"><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3M12 15V3m-5 5 5-5 5 5"/></symbol>
+    <symbol id="sync" viewBox="0 0 24 24"><path d="M20 10a8 8 0 0 0-14-4L4 9m0-5v5h5m-5 5a8 8 0 0 0 14 4l2-3m0 5v-5h-5"/></symbol>
+    <symbol id="profile" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 7 0 0 1 16 0"/></symbol>
+    <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8q0 2 2 2"/></symbol>
+    <symbol id="screen" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="3"/><path d="M8 21h8m-4-3v3"/></symbol>
+    <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+    <symbol id="moon" viewBox="0 0 24 24"><path d="M21 13.5A9.4 9.4 0 0 1 10.5 3 9.1 9.1 0 1 0 21 13.5Z"/></symbol>
+    <symbol id="lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 5v2"/></symbol>
+    <symbol id="key" viewBox="0 0 24 24"><path d="M11 10a5.7 5.7 0 1 1 3 3l-8 8H3v-4Z"/><circle cx="17" cy="7" r=".7"/></symbol>
+    <symbol id="eye" viewBox="0 0 24 24"><path d="M2 12q10-15 20 0-10 15-20 0Z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="hide" viewBox="0 0 24 24"><path d="M3 3l18 18M9 5q7-2 13 7l-3 4M6 7l-4 5q6 9 14 6"/></symbol>
+    <symbol id="forward" viewBox="0 0 24 24"><path d="M4 12h16m-7 7 7-7-7-7"/></symbol>
+    <symbol id="download" viewBox="0 0 24 24"><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3M12 3v12m-5-5 5 5 5-5"/></symbol>
+    <symbol id="folder" viewBox="0 0 24 24"><path d="M10 5H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h16q2 0 2-2V9a2 2 0 0 0-2-2h-8ZM2 10h20"/></symbol>
+    <symbol id="calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="4"/><path d="M7 3v4m10-4v4M3 10h18M8 15h1m3 0h1"/></symbol>
+    <symbol id="empty-day" viewBox="0 0 78 64">
+      <circle cx="39" cy="32" r="31" fill="currentColor" opacity=".08" stroke="none"/>
+      <g transform="rotate(-8 39 32)"><rect x="20" y="15" width="38" height="35" rx="7"/>
+        <path d="M20 25h38M29 11v9m20-9v9M32 36q7 8 14 0M6 31h6m-3-3v6M65 20h8m-4-4v8"/>
+      </g>
+    </symbol>
+  </svg>
+  <template id="appearance">
+    <button data-theme="auto" aria-label="跟随系统" title="跟随系统"><svg class="icon"><use href="#screen"/></svg></button>
+    <button data-theme="light" aria-label="浅色模式" title="浅色模式"><svg class="icon"><use href="#sun"/></svg></button>
+    <button data-theme="dark" aria-label="深色模式" title="深色模式"><svg class="icon"><use href="#moon"/></svg></button>
+  </template>
+  <div id="startup">
+    <img src="/qili.svg" width="48" height="48" alt="栖历">
+    <p id="startup-message" role="status">正在打开日历…</p>
+    <button id="retry" hidden>重新加载</button>
+    <noscript>请启用 JavaScript 访问日历。</noscript>
+  </div>
+  <main id="auth" hidden>
+    <div class="cover line">
+      <div class="brand"><img src="/qili.svg" width="44" height="44" alt="">栖历 <span>Qili</span></div>
+      <div role="group" aria-label="外观" class="themes"></div>
+    </div>
+    <div class="date-print" aria-hidden="true"><b id="day-print"></b><div><span id="week-print"></span><span id="month-print"></span></div></div>
+    <form id="sign-in">
+      <h1 id="welcome">登录栖历</h1>
+      <p class="hint" id="auth-hint">使用你的个人账号管理日程和手机同步。</p>
+      <label id="setup-token" hidden>初始化密钥
+        <span class="field"><svg class="icon"><use href="#key"/></svg><input type="password" name="token" autocomplete="off" required disabled placeholder="输入部署时生成的密钥"></span>
+      </label>
+      <label>用户名
+        <span class="field"><svg class="icon"><use href="#profile"/></svg><input name="username" required maxlength="40" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="输入用户名"></span>
+        <small id="username-hint" hidden>3–40 位，使用小写字母、数字、点、短横线或下划线，以字母或数字开头。</small>
+      </label>
+      <label for="pass">密码</label>
+      <div class="field">
+        <svg class="icon"><use href="#lock"/></svg><input name="password" id="pass" type="password" autocomplete="current-password" maxlength="128" required>
+        <button id="reveal" type="button" class="square" aria-label="显示密码"><svg class="icon"><use href="#eye"/></svg></button>
+      </div>
+      <label id="repeat-password" hidden>确认密码
+        <span class="field"><svg class="icon"><use href="#lock"/></svg><input name="repeat" type="password" autocomplete="new-password" maxlength="128" required disabled placeholder="再次输入密码"></span>
+      </label>
+      <p class="error" role="alert"></p>
+      <button type="submit" class="primary"><span id="sign-in-label">登录</span><svg class="icon"><use href="#forward"/></svg></button>
+    </form>
+  </main>
+  <div id="app" hidden>
+    <header>
+      <div class="wrap line">
+        <div class="brand"><img src="/qili.svg" width="37" height="37" alt="">栖历 <span>Qili</span></div>
+        <nav>
+          <button data-settings="sources" title="导入与订阅" aria-label="导入与订阅"><svg class="icon"><use href="#upload"/></svg><span>导入与订阅</span></button>
+          <button data-settings="mobile" title="手机同步" aria-label="手机同步"><svg class="icon"><use href="#phone"/></svg><span>手机同步</span></button>
+          <div role="group" aria-label="外观" class="themes"></div>
+          <button data-settings="account" class="square avatar" title="账号设置" aria-label="账号设置"><svg class="icon"><use href="#profile"/></svg></button>
+        </nav>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="line heading">
+        <h1 id="month" aria-live="polite"></h1>
+        <div class="stepper">
+          <button class="square" id="prev" aria-label="上个月"><svg class="icon"><use href="#arrow"/></svg></button>
+          <button id="today">今天</button>
+          <button class="square" id="next" aria-label="下个月"><svg class="icon flip"><use href="#arrow"/></svg></button>
+        </div>
+        <button id="new" class="primary"><svg class="icon"><use href="#plus"/></svg>新建<span>日程</span></button>
+      </div>
+      <div id="calendar-warning" class="warning line" hidden>
+        <span role="alert"></span><button id="retry-state">重新加载</button>
+      </div>
+      <p id="rule-warning" class="warning" role="status" hidden></p>
+      <div class="workspace">
+        <section aria-label="月历">
+          <div id="month-page">
+            <div id="weekdays" aria-hidden="true"></div>
+            <div id="grid"></div>
+          </div>
+          <div class="line legend">
+            <div id="filters"></div>
+            <button id="reload" title="重新加载日程" aria-label="重新加载日程" class="square"><svg class="icon"><use href="#sync"/></svg></button>
+          </div>
+        </section>
+        <aside>
+          <div class="date-card">
+            <p id="selected-weekday"></p>
+            <h2 id="selected-date"></h2>
+          </div>
+          <div class="line agenda-title"><h3>当日安排</h3><span id="count"></span></div>
+          <div id="agenda" aria-live="polite"></div>
+        </aside>
+      </div>
+    </main>
+  </div>
+
+  <dialog id="settings" aria-label="日历设置">
+    <div class="dialog-top">
+      <nav>
+        <button data-settings="sources">导入与订阅</button>
+        <button data-settings="mobile">手机同步</button>
+        <button data-settings="account">账号</button>
+      </nav>
+      <button class="square" data-close aria-label="关闭"><svg class="icon"><use href="#close"/></svg></button>
+    </div>
+    <section id="sources" hidden>
+      <form id="import">
+        <h3><svg class="icon"><use href="#upload"/></svg>导入日程</h3>
+        <p class="hint">选择 Google 日历导出的 ZIP 压缩包或 ICS 文件。日程会复制到个人日历，跳过相同 UID，不再跟随来源更新。</p>
+        <label id="drop">
+          <input type="file" name="file" accept=".ics,.zip,text/calendar,application/zip" required aria-label="选择日历文件">
+          <svg class="icon"><use href="#folder"/></svg>
+          <strong id="file-name">拖放 ZIP 或 ICS 文件到这里</strong>
+          <small>文件不超过 20 MiB，每份 ICS 不超过 8 MiB</small>
+          <span id="choose-file">选择文件</span>
+        </label>
+        <fieldset id="contents" hidden><legend>选择要导入的日历</legend><div></div></fieldset>
+        <small id="duplicate-note" hidden>同一日历既导入又订阅，可能显示两份日程。只想自动更新时，请使用下方的订阅功能。</small>
+        <p class="error" role="alert"></p>
+        <p class="result" role="status"></p>
+        <button type="submit" class="primary" disabled>导入个人日历</button>
+      </form>
+      <section>
+        <h3><svg class="icon"><use href="#sync"/></svg>订阅 Google 日历</h3>
+        <p class="hint">每小时单向更新，网页和手机上只读。在 Google 日历网页版的「设置 → 对应日历 → 集成日历」复制 iCal 格式的私密或公开地址。请勿分享私密地址。</p>
+        <div id="subscription" hidden>
+          <p id="last-sync"></p><p id="source-error" class="error"></p>
+          <div class="actions">
+            <button id="refresh" class="secondary">立即同步</button>
+            <button id="replace-source">更换地址</button>
+            <button id="disconnect" class="danger">取消订阅</button>
+          </div>
+        </div>
+        <form id="connect">
+          <label>Google iCal 地址<input type="url" name="url" required autocomplete="off" spellcheck="false" placeholder="https://calendar.google.com/calendar/ical/…"></label>
+          <button class="primary" type="submit">保存并同步</button>
+        </form>
+        <p class="error" role="alert" id="google-error"></p>
+      </section>
+      <section>
+        <h3><svg class="icon"><use href="#download"/></svg>导出备份</h3>
+        <p class="hint">按日历下载 ICS 文件，包含日程详情，请妥善保存。</p>
+        <div id="downloads" class="actions"></div>
+      </section>
+    </section>
+    <section id="mobile" hidden>
+      <section>
+      <h3><svg class="icon"><use href="#phone"/></svg>接入 OPPO 日历</h3>
+      <p class="hint">打开系统日历的「日程导入」或「添加账号」，选择 CalDAV。使用下方地址、用户名和独立设备密码登录，勾选要同步的日历。</p>
+      <div class="credentials">
+        <div class="line"><div>服务器地址<strong id="server"></strong></div><button data-copy="server" class="square" aria-label="复制服务器地址"><svg class="icon"><use href="#copy"/></svg></button></div>
+        <div class="line"><div>用户名<strong id="user"></strong></div><button data-copy="user" class="square" aria-label="复制用户名"><svg class="icon"><use href="#copy"/></svg></button></div>
+      </div>
+      <p class="hint">如果无法自动发现，在服务器地址后加上 <code>/dav/</code> 再试。若需手动填写端口，请启用 SSL 并使用 443。</p>
+      </section>
+      <section>
+      <h3><svg class="icon"><use href="#key"/></svg>设备密码</h3>
+      <form id="create-device">
+        <label>设备名称<input name="name" placeholder="例如 OPPO 手机" maxlength="50" required></label>
+        <button class="primary" type="submit">生成设备密码</button>
+      </form>
+      <div class="credentials generated" id="new-password" hidden>
+        <div class="line"><div>设备密码仅显示一次，请立即复制<strong id="secret"></strong></div><button data-copy="secret" class="square" aria-label="复制设备密码"><svg class="icon"><use href="#copy"/></svg></button></div>
+        <button class="secondary" id="clear-secret">已保存，隐藏密码</button>
+      </div>
+      <p class="error" role="alert" id="device-error"></p>
+      </section>
+      <section>
+        <h3><svg class="icon"><use href="#screen"/></svg>已授权设备</h3>
+        <div id="devices"></div>
+      </section>
+    </section>
+    <section id="account" hidden>
+      <section>
+      <div class="line"><h3><svg class="icon"><use href="#profile"/></svg><span id="account-name"></span></h3><button class="danger" id="logout">退出登录</button></div>
+      <p class="hint">网页按本机时区显示日程（<span id="zone"></span>）。</p>
+      <div class="line mobile-appearance">外观<div role="group" aria-label="外观" class="themes"></div></div>
+      </section>
+      <form id="password">
+        <h3><svg class="icon"><use href="#lock"/></svg>修改登录密码</h3>
+        <p class="hint">修改后，手机仍可使用已有设备密码同步。</p>
+        <input name="username" autocomplete="username" hidden>
+        <label>当前密码<input name="oldPassword" type="password" autocomplete="current-password" required></label>
+        <label>新密码<input name="password" type="password" minlength="12" maxlength="128" required autocomplete="new-password" placeholder="12–128 个字符"></label>
+        <label>确认新密码<input name="repeat" type="password" minlength="12" maxlength="128" required autocomplete="new-password"></label>
+        <p class="error" role="alert"></p>
+        <button class="primary" type="submit">保存密码</button>
+      </form>
+    </section>
+  </dialog>
+
+  <dialog id="editor" aria-labelledby="edit-heading">
+    <div class="dialog-top">
+      <h2 id="edit-heading"></h2>
+      <button class="square" data-close aria-label="关闭"><svg class="icon"><use href="#close"/></svg></button>
+    </div>
+    <form id="event">
+      <p id="event-source" class="hint"></p>
+      <label>标题<input name="title" maxlength="200" required placeholder="日程名称"></label>
+      <label class="check"><input type="checkbox" name="allDay">全天</label>
+      <div class="range">
+        <label>开始<input name="start" type="datetime-local" required></label>
+        <label>结束<input name="end" type="datetime-local" required></label>
+      </div>
+      <label>地点<input name="location" maxlength="500"></label>
+      <label>备注<textarea name="description" rows="4" maxlength="10000"></textarea></label>
+      <p class="error" role="alert"></p>
+      <div class="actions">
+        <button type="button" class="danger" id="delete">删除日程</button>
+        <button class="primary" type="submit" id="save-event">保存日程</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="confirm" aria-labelledby="question">
+    <h3 id="question"></h3>
+    <p id="consequence" class="hint"></p>
+    <form class="actions" method="dialog">
+      <button value="cancel" autofocus>取消</button><button class="danger solid" value="ok">确认</button>
+    </form>
+  </dialog>
+  <div id="toast" role="status" popover="manual"></div>
+</body>
+</html>

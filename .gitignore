@@ -1,0 +1,17 @@
+node_modules/
+.local/
+.wrangler/
+.dev.vars*
+.env*
+wrangler.local.*
+dist/
+coverage/
+*.ics
+*.zip
+*.log
+*.sqlite*
+*.pem
+*.key
+*.bks
+Thumbs.db
+.DS_Store
