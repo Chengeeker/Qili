@@ -11,6 +11,18 @@ const state = '/api/state?start=' + Date.parse('2026-03-01') + '&end=' + Date.pa
 const event = {title:'早茶 ☕',allDay:false,start:'2026-03-31T01:00:00.000Z',end:'2026-03-31T02:00:00.000Z'}
 const sample = ['BEGIN:VCALENDAR','VERSION:2.0','BEGIN:VEVENT','UID:one','DTSTART;VALUE=DATE:20260311',
   'SUMMARY:出行','END:VEVENT','END:VCALENDAR',''].join('\r\n')
+
+test('HTML uses a fresh script nonce while refusing arbitrary inline code',async () => {
+  const env = memoryEnv()
+  env.ASSETS = {fetch: () => new Response('<html></html>',{headers:{'Content-Type':'text/html; charset=utf-8'}})}
+  const {request} = client(env)
+  const policy = async () => (await request('/')).headers.get('Content-Security-Policy')
+  const first = await policy()
+  assert.match(first,/script-src 'self' 'nonce-[0-9a-f]{32}';/)
+  assert.notEqual(first,await policy())
+  assert.doesNotMatch(first,/script-src[^;]*unsafe-inline/)
+})
+
 function client(env=memoryEnv()) {
   let cookie = ''
   const account = {username:'owner', password:random(),token:env.SETUP_TOKEN}

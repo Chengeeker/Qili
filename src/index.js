@@ -1,5 +1,5 @@
 import { credentials, deviceUser, mac, session } from './auth.js'
-import { assert, bytes, json, limitedText, MiB, parseInput } from './common.js'
+import { assert, bytes, json, limitedText, MiB, parseInput, random } from './common.js'
 import { dav } from './dav.js'
 import { sync } from './google.js'
 import { makeEvent, mergeCalendar, occurrences, splitCalendar } from './ical.js'
@@ -144,6 +144,13 @@ export default {
     for (const [name,value] of Object.entries(security)) {
       if (name === 'Cache-Control' && response.headers.has('DAV')) continue
       response.headers.set(name,value)
+    }
+    // Cloudflare can attach the same per-response nonce to its own browser
+    // checks. Keep arbitrary inline scripts blocked on the login page.
+    if (response.headers.get('Content-Type')?.startsWith('text/html')) {
+      const policy = security['Content-Security-Policy'].replace("script-src 'self'",
+        "script-src 'self' 'nonce-" + random(16) + "'")
+      response.headers.set('Content-Security-Policy',policy)
     }
     return response
   },
