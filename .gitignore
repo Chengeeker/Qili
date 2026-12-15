@@ -16,3 +16,13 @@ coverage/
 *.bks
 Thumbs.db
 .DS_Store
+*.apk
+*.idsig
+*.jks
+*.keystore
+/.idea/
+/android/.idea/
+/android/.gradle/
+/android/.kotlin/
+/android/local.properties
+/android/**/build/
