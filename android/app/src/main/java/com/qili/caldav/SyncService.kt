@@ -73,7 +73,10 @@ private class Journal(context: Context) : SQLiteOpenHelper(context, "changes.db"
 internal data class Selection(val ids: Set<Long>, val owner: String, val scope: Set<String>,
                               val stamp: String, val preview: Preview)
 
-internal class SyncService(private val context: Context) {
+internal class SyncService(
+    private val context: Context,
+    private val client: (Account) -> DavClient = { DavClient(it) }
+) {
     private val prefs = context.getSharedPreferences("session", Context.MODE_PRIVATE)
     private val identity get() = Account(prefs.getString("server", "")!!, prefs.getString("user", "")!!, "")
     private val scope get() = prefs.getStringSet("scope", null).orEmpty().toSet()
@@ -94,10 +97,13 @@ internal class SyncService(private val context: Context) {
     }
 
     fun login(server: String, user: String, password: String, deviceOnly: Boolean) {
-        val account = DavClient.login(server, user, password, deviceOnly)
+        rememberAccount(DavClient.login(server, user, password, deviceOnly))
+        schedule()
+    }
+
+    internal fun rememberAccount(account: Account) {
         prefs.edit().clear().putString("server", account.server).putString("user", account.username)
             .putString("device", Vault.seal(account)).putBoolean("auto", true).persist()
-        schedule()
     }
 
     fun logout() {
@@ -118,7 +124,7 @@ internal class SyncService(private val context: Context) {
         val who = identity
         if (who.username.isEmpty()) throw SyncFailure("请先登录栖历")
         val account = Vault.open(who, prefs.getString("device", "").orEmpty())
-        val dav = DavClient(account)
+        val dav = client(account)
         val book = PhoneBook(context)
         val available = book.sources()
         val configured = scope

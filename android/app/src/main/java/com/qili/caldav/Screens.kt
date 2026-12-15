@@ -198,20 +198,23 @@ private fun Welcome(
                 verticalArrangement = Arrangement.spacedBy(12.dp), content = form)
         }
     } else {
-        Column(
-            Modifier.fillMaxSize().verticalScroll(scroll).padding(vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-        ) {
-            Landscape(title, subtitle, Modifier.fillMaxWidth())
-            Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp), content = form)
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val compact = maxHeight < 640.dp
+            Column(
+                Modifier.fillMaxSize().verticalScroll(scroll).padding(vertical = if (compact) 8.dp else 16.dp),
+                verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 16.dp, Alignment.CenterVertically),
+            ) {
+                Landscape(title, subtitle, Modifier.fillMaxWidth(), compact)
+                Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp), content = form)
+            }
         }
     }
 }
 
 @Composable
-private fun Landscape(title: String, subtitle: String, modifier: Modifier) {
-    Surface(modifier.heightIn(min = 168.dp), shape = MaterialTheme.shapes.extraLarge, color = PhotoShade) {
+private fun Landscape(title: String, subtitle: String, modifier: Modifier, compact: Boolean = false) {
+    Surface(modifier.heightIn(min = if (compact) 126.dp else 168.dp), shape = MaterialTheme.shapes.extraLarge, color = PhotoShade) {
         Box(contentAlignment = Alignment.BottomStart) {
             Image(painterResource(R.drawable.dawn), null, Modifier.matchParentSize(),
                 alignment = Alignment.CenterStart, contentScale = ContentScale.Crop)

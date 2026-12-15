@@ -86,8 +86,24 @@ internal class SyncPlan(
             if (entry.rule.isNotEmpty()) "重复日程" else null,
             if (entry.alarms.isNotEmpty()) "提前 ${entry.alarms.joinToString("/")} 分钟提醒" else null
         ).joinToString(" · ")
+        val other = byUid[links[id]?.uid ?: entry.uid] ?: similar(entry)
+        val differences = if (offer && other != null) buildList {
+            if (other.title != entry.title) add("另一条 · " + other.title.take(60))
+            if (other.start != entry.start || other.end != entry.end) {
+                val duration = (other.end - other.start) / 60_000
+                add("另一条 · ${other.whenLabel()} · ${duration} 分钟")
+            }
+            if (other.location != entry.location) add("另一条地点 · " + other.location.take(60).ifBlank { "未填" })
+            if (other.notes != entry.notes) {
+                add("本机备注 · " + entry.notes.take(80).ifBlank { "未填" })
+                add("另一条备注 · " + other.notes.take(80).ifBlank { "未填" })
+            }
+            if (other.alarms != entry.alarms) add("另一条提醒 · " +
+                if (other.alarms.isEmpty()) "无" else "提前 ${other.alarms.joinToString("/")} 分钟")
+            if (other.rule != entry.rule || other.overrides != entry.overrides) add("两条日程的重复规则或例外不同")
+        } else emptyList()
         review += ReviewItem(id, entry.title.ifBlank { "无标题日程" }, entry.whenLabel(),
-            listOf(reason, details).filter { it.isNotEmpty() }.joinToString("\n"), offer)
+            (listOf(reason, details) + differences).filter { it.isNotEmpty() }.joinToString("\n"), offer)
         if (offer) {
             val newUid = digest(id + hash(row.event)) + "@copy.qili"
             options[id] = Write(row, row.event.copy(uid = newUid))
@@ -150,7 +166,7 @@ internal class SyncPlan(
             return
         }
         val match = similar(cur)
-        if (match != null) return pause("与 ${match.whenLabel()} 的同名日程相近，请检查时间、备注和提醒。")
+        if (match != null) return pause("与同名日程时间相近，请核对差异。")
         uploads += Write(row, cur)
         changed += uid
         index(cur)
