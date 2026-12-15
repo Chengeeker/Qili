@@ -5,12 +5,26 @@
   "type": "module",
   "description": "栖历 · Personal CalDAV service on Cloudflare Workers and D1",
   "license": "MIT",
+  "cloudflare": {
+    "bindings": {
+      "DB": {
+        "description": "为栖历新建独立的 D1 数据库，存放账号和日程。部署时自动建表。"
+      },
+      "SECRET_KEY": {
+        "description": "长期服务密钥。用密码管理器生成 64 位随机字母数字串，单独备份。更新时保留原值，首次建号无需输入它。"
+      },
+      "SETUP_TOKEN": {
+        "description": "首次建号用的初始化密钥。另生成一串 32 位随机字母数字，保存后再部署。首次打开栖历时粘贴到「初始化密钥」。"
+      }
+    }
+  },
   "engines": {
     "node": ">=22.16"
   },
   "scripts": {
     "test": "node --test test/*.test.js",
     "build": "wrangler deploy --dry-run --outdir dist",
+    "deploy": "wrangler d1 migrations apply DB --remote && wrangler deploy dist/index.js --no-bundle",
     "dev": "wrangler dev"
   },
   "dependencies": {

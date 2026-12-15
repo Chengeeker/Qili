@@ -25,6 +25,12 @@ jobs:
       - run: npm run build
         env:
           WRANGLER_SEND_METRICS: "false"
+      - name: Check the deployment commands without Cloudflare credentials
+        run: |
+          npx wrangler d1 migrations apply DB --local --persist-to "$RUNNER_TEMP/qili-d1"
+          npx wrangler deploy dist/index.js --no-bundle --dry-run
+        env:
+          WRANGLER_SEND_METRICS: "false"
       - name: Exercise bundled Worker with isolated D1
         run: node test/bundle.mjs
       - name: Record artifact checksums
@@ -37,5 +43,34 @@ jobs:
           path: |
             dist/index.js
             dist/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 14
+      - name: Package the matching web app and Worker for manual deployment
+        uses: actions/upload-artifact@v4
+        with:
+          name: qili-deploy
+          path: |
+            .gitignore
+            LICENSE
+            README.md
+            docs/*.md
+            docs/*.webp
+            docs/*.png
+            dist/index.js
+            dist/SHA256SUMS
+            migrations/*.sql
+            package.json
+            package-lock.json
+            public/*.html
+            public/*.js
+            public/*.css
+            public/*.svg
+            public/*.webp
+            scripts/init.mjs
+            src/*.js
+            test/*.js
+            test/*.mjs
+            wrangler.jsonc
+          include-hidden-files: true
           if-no-files-found: error
           retention-days: 14

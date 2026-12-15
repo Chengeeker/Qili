@@ -1,0 +1,179 @@
+# 栖历部署与维护
+
+[返回项目首页](../README.md) · [手动部署](#手动部署) · [自定义域名](#自定义域名) · [部署检查](#部署检查) · [升级与备份](#升级与备份) · [常见问题](#常见问题)
+
+初次使用建议从首页的[一键部署](../README.md#一键部署)开始。如果已经有自己的 Worker 和日历数据，请直接看[升级与备份](#升级与备份)。
+
+## 一键部署的配置
+
+[Cloudflare 官方部署按钮](https://developers.cloudflare.com/workers/platform/deploy-buttons/)会把项目复制到你的 GitHub 账号，并连接到 Cloudflare Workers Builds。打开[栖历部署页](https://deploy.workers.cloudflare.com/?url=https://github.com/Chengeeker/Qili)后，按下面的表格核对选项。只需在你自己的账号下操作。
+
+| 配置 | 推荐值 | 说明 |
+| --- | --- | --- |
+| 仓库 | 新建仓库，可选私有 | 不需要预先 Fork。以后更新自己的副本 |
+| Worker | `qili` | 如果名字已占用，可改成 `my-qili` 等新名称 |
+| D1 | 新数据库 `qili-data` | 名称可改，绑定名保持 `DB`。请勿选择其他应用的数据库 |
+| 项目根目录 | 仓库根目录 | 这里包含 `package.json` 和 `wrangler.jsonc` |
+| Build command | `npm run build` | 把 Worker 打包到 `dist/index.js` |
+| Deploy command | `npm run deploy` | 先通过 `DB` 绑定执行待应用的 D1 迁移，成功后上传 Worker 和 `public/` |
+| 定时任务 | `17 * * * *` | 配置文件已包含。连接 Google 后每小时检查一次，不必再建定时任务 |
+
+以 `wrangler.jsonc` 为模板时，全零的 `database_id` 只是占位符。按钮会把新数据库的 ID 写入**你的仓库副本**。如果你直接将一个普通 Fork 接入 Workers Builds，请先创建 D1，核对绑定指向自己的实际数据库，并配置下面的运行时密钥。
+
+### 配置运行时密钥
+
+用密码管理器生成两串独立、无空格的随机字母数字串。把字段名和对应的值成对保存在密码管理器中。Cloudflare 保存 Secret 后无法再显示原值。
+
+| 字段 | 最低长度 | 建议长度 | 用途 |
+| --- | --- | --- | --- |
+| `SECRET_KEY` | 32 | 64 | 参与网页登录、设备密码验证和 Google 订阅地址加密。务必保留原值 |
+| `SETUP_TOKEN` | 24 | 32 | 仅用于首次创建唯一的个人账号，填入网页的「初始化密钥」 |
+
+如果按钮页面已让你填写这两项，部署后只需检查名称。若未出现输入框或部署后缺少密钥，请在 [Cloudflare 控制台](https://dash.cloudflare.com/) 打开 **Workers & Pages → 你的 Worker → Settings → Variables and Secrets → Add**，类型选 **Secret**，逐项添加并部署。再刷新栖历页面。
+
+请区分 [Worker 运行时密钥和构建变量](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/#environment-variables)。只填在 **Build variables and secrets** 里的值，运行中的栖历读不到。仓库里的 `.dev.vars.example` 仅声明字段名，请保持空值。
+
+## 手动部署
+
+适用于无法使用部署按钮、希望自行管理 D1，或希望用 GitHub Actions 编译再手动发布的用户。以下步骤用于**全新安装**。电脑上准备 [Node.js 24](https://nodejs.org/) 和 npm。无需另外安装全局 Wrangler。
+
+### 1. 下载完整部署包
+
+1. 登录 GitHub，打开 [Verify and bundle](https://github.com/Chengeeker/Qili/actions/workflows/ci.yml?query=branch%3Amain)，选取主仓库 `main` 分支上通过检查的可信提交。
+2. 在该次运行页面底部的 **Artifacts** 中下载 **`qili-deploy`**。解压到一个新目录。`qili-worker` 只含 Worker 和校验文件，单独使用缺少网页及迁移文件。
+3. 若制品已过期或旧构建只有 `qili-worker`，可 [Fork 项目](https://github.com/Chengeeker/Qili/fork)，在自己的仓库中启用 Actions，选择 **Verify and bundle → Run workflow → main → Run workflow**，成功后下载新包。项目默认保留制品 14 天。[GitHub 操作说明](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
+
+打开解压后的目录，在包含 `package.json` 的这一层启动终端。先确认 `dist/index.js`、`dist/SHA256SUMS`、`public/` 和 `migrations/` 都在。可以用下列命令核对 Worker 与随包校验值是否一致，出现 `OK` 后继续。
+
+```sh
+node -e "const fs=require('node:fs'),hex=require('node:crypto').createHash('sha256').update(fs.readFileSync('dist/index.js')).digest('hex');require('node:assert/strict').equal(hex,fs.readFileSync('dist/SHA256SUMS','utf8').split(' ')[0]);console.log('OK')"
+```
+
+### 2. 登录 Cloudflare，创建 D1
+
+在项目根目录逐条运行，遇到错误先停下检查。Wrangler 会打开浏览器请求授权。如果账号下有多个 Cloudflare 账户，确认后续命令选择的是同一个。
+
+```sh
+npm ci
+npx wrangler login
+npx wrangler whoami
+npx wrangler d1 create qili-data --update-config=false
+```
+
+从输出复制 **`database_id`**，格式为五段、带连字符的 UUID。`--update-config=false` 让 [Wrangler](https://developers.cloudflare.com/d1/cli-commands/#d1-create) 保留原始模板。如果提示自动把配置写入仓库，请选 No。
+
+### 3. 生成独立配置和密钥
+
+将 `YOUR_D1_UUID` 换成刚才的 UUID。第 2、3 个参数分别是 Worker 名称和 D1 名称。如果默认名称已被占用，请从建库那一步开始选用未占用的名称并保持一致。
+
+```sh
+node scripts/init.mjs YOUR_D1_UUID qili qili-data
+```
+
+| 生成文件 | 用途 |
+| --- | --- |
+| `wrangler.local.jsonc` | 当前部署的 Worker 名称、数据库绑定和路由配置 |
+| `.local/setup.txt` | 首次建号时要粘贴的初始化密钥 |
+| `.local/secrets.json` | 两个 Worker Secret 的原值，务必安全备份 |
+
+脚本拒绝覆盖已有配置。遇到「已有配置」时，先核对是否在更新旧实例。请勿把这些文件上传到 GitHub、群聊或问题反馈。
+
+### 4. 建表并发布
+
+核对 `wrangler.local.jsonc` 的 `name` 和 `database_id` 后执行。第一条命令会列出迁移，首次应包含 `0001_initial.sql`。确认数据库无误，等待迁移成功，再执行第二条。
+
+```sh
+npx wrangler d1 migrations apply DB --remote --config wrangler.local.jsonc
+npx wrangler deploy dist/index.js --no-bundle --config wrangler.local.jsonc --secrets-file .local/secrets.json
+```
+
+这里使用预先编译好的 Worker。[`--secrets-file`](https://developers.cloudflare.com/workers/configuration/secrets/#upload-secrets-alongside-code) 在首次发布时上传两个密钥。手动部署请始终指定 `--config wrangler.local.jsonc`。根目录的 `npm run deploy` 供按钮创建的仓库使用，它读取 `wrangler.jsonc`。
+
+打开命令输出的 HTTPS 地址，用文本编辑器打开 `.local/setup.txt`，把里面的一行粘贴到「初始化密钥」。按[首次建号步骤](../README.md#3-创建个人账号)登录，然后[添加日历](../README.md#导入与订阅)。
+
+## 自定义域名
+
+如果手机网络无法访问默认的 `workers.dev`，可选用自己已托管在 Cloudflare 的域名。先确认一个空闲子域名，例如 `calendar.example.com`。栖历需要使用站点根路径，包括 `/.well-known/caldav`、`/dav/` 和 `/api/`。
+
+1. 在 Worker 中进入 **Settings → Domains & Routes → Add → Custom Domain**，输入未被使用的子域名。遇到 DNS 记录冲突时请换一个空闲名称。
+2. 等待 HTTPS 可用，用新域名打开网页，再从「手机同步」复制服务器地址。已在手机上添加旧地址的用户需要同步更新服务器设置。
+3. 为让后续发布沿用该域名，在部署使用的配置文件顶层保留如下字段，并换成自己的域名。按钮部署使用副本中的 `wrangler.jsonc`，手动部署使用 `wrangler.local.jsonc`。与其他顶层字段之间用逗号分隔。
+
+```jsonc
+"routes": [
+  { "pattern": "calendar.example.com", "custom_domain": true }
+]
+```
+
+详见 [Cloudflare 自定义域名](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/)。更换域名不会迁移数据库。浏览器需要在新域名重新登录。
+
+## 部署检查
+
+- 用无痕窗口访问自己的 `https://域名/api/session`。新数据库应显示 `"setup":true`，建号后显示 `"setup":false`。首次部署就看到登录页时，确认数据库是否为旧实例。
+- 登录后新建一条普通日程，刷新网页检查是否仍可见。再按[手机同步](../README.md#手机同步)添加账号，先用「个人日历」测试双向编辑。
+- 需要命令行检查时，以下命令只访问公开页面和未登录接口，不会写入日程。把示例地址换成自己的站点根地址，在与线上版本一致的项目目录运行。
+
+**Windows PowerShell**
+
+```powershell
+$env:QILI_URL = "https://calendar.example.com"
+node test/site.mjs
+```
+
+**macOS 或 Linux**
+
+```sh
+QILI_URL=https://calendar.example.com node test/site.mjs
+```
+
+全部 9 项显示 `ok` 表示公开页面、自动发现和认证检查符合预期。未登录的 `PROPFIND /dav/` 返回 `401` 属于预期结果。这些检查无法验证特定手机是否能在后台同步。
+
+开发者如需检查实际写入，可在隔离的测试实例中设置环境变量 `QILI_URL`、`QILI_USER` 和 `QILI_DEVICE`，分别填写站点地址、测试用户名和测试设备密码。执行 `node test/live-dav.mjs` 会创建、修改并删除测试日程，验证冲突保护与增量同步。请勿在正式日历上运行，也不要把设备密码写进仓库。
+
+## 升级与备份
+
+**升级前**，在网页打开「导入与订阅 → 导出备份」，逐个下载 ICS。需要完整恢复账号、设备授权和订阅时，还要备份 D1、原始 `SECRET_KEY` 及部署配置。ICS 只含日历数据。D1 导出文件包含私人信息，请保存在仓库之外的受保护位置。
+
+手动部署可按下面的命令备份，先确认上级目录安全，并把文件名中的日期换成当天日期。按钮部署可在电脑上下载**自己的仓库副本**，核对其中的 D1 ID，依次运行 `npm ci` 和 `npx wrangler login`，再把下面命令的配置文件名改成 `wrangler.jsonc`。导出时数据库会暂停处理其他请求，建议选在空闲时操作。[D1 导出说明](https://developers.cloudflare.com/d1/best-practices/import-export-data/)
+
+```sh
+npx wrangler d1 export DB --remote --config wrangler.local.jsonc --output ../qili-backup-YYYYMMDD.sql
+```
+
+导出时，终端可能显示能下载整库的临时链接。请勿分享终端截图或日志。同一天再次导出时请换个文件名，避免覆盖之前的备份。
+
+**按钮部署**
+
+Cloudflare 跟踪你自己仓库的生产分支。上游发布更新时，核对差异并把需要的变更合并到自己的副本，保留自己的 Worker 名称、D1 绑定、域名和密钥。代码推送到生产分支后，Workers Builds 会按配置重新构建、迁移和发布。请检查 Deployments 中对应提交的状态。
+
+**手动部署**
+
+解压新版本的 `qili-deploy` 到新目录，从旧目录带上 `wrangler.local.jsonc`，对照新版配置核对新增字段。保留原密钥备份。在新目录运行以下命令，依次确认成功。已有 Worker 会保留原来的密钥，无需重跑初始化。
+
+```sh
+npm ci
+npx wrangler d1 migrations apply DB --remote --config wrangler.local.jsonc
+npx wrangler deploy dist/index.js --no-bundle --config wrangler.local.jsonc
+```
+
+发布完成后重复[部署检查](#部署检查)。若需回退，先核对数据库结构是否兼容。回退 Worker 代码不会自动将 D1 数据恢复到之前的状态。
+
+## 常见问题
+
+| 现象 | 优先检查 |
+| --- | --- |
+| 找不到初始化密钥 | 按钮用户使用自己填写的 `SETUP_TOKEN`。手动部署查看 `.local/setup.txt`。仅在尚未建号且原值遗失时，重新设置该项运行时 Secret |
+| 「无法获取登录参数」 | 核对 `SECRET_KEY` 的拼写、长度和生效版本。已有账号请恢复原值，更换它会影响登录、手机授权及订阅解密 |
+| 无法打开日历、提示 `no such table` | 检查 `DB` 绑定、数据库 ID 和迁移日志。按钮部署确认 Deploy command 为 `npm run deploy`，手动部署重跑建表命令。无需清空数据库 |
+| 构建报 `dist/index.js` 不存在 | 检查 Build command 为 `npm run build`。手动部署确认下载了 `qili-deploy` 并且已进入正确目录 |
+| 手机提示密码错误或 `401` | 从网页「手机同步」重新生成该设备的密码，核对用户名大小写和 HTTPS 地址。设备密码可单独撤销 |
+| 浏览器可用，手机无法自动发现 | 尝试在域名后加 `/dav/`。检查客户端是否支持 CalDAV，以及 `PROPFIND`、`REPORT` 是否收到重定向或网页验证。不要为排错关闭全站防护 |
+| Google 链接无效或返回 `403`、`404` | 复制[非公开 iCal 网址](https://support.google.com/calendar/answer/37648?hl=zh-Hans)，以 `/basic.ics` 结尾。`/calendar/embed` 是展示页面。公开 iCal 地址仅适用于已公开的日历 |
+| Google 已修改，手机上还没变 | 先在栖历点「立即同步」，检查最近同步时间和错误提示，再让手机刷新对应日历。手机与 Google 各自有同步间隔 |
+| 同一日程出现两次 | 检查是否同时导入文件并订阅了同一来源，先在日历列表隐藏其中一个副本核对 |
+
+## 免费额度
+
+Cloudflare Workers Free 下的 D1 每个账号每天可读 500 万行、写 10 万行，合计存储 5 GB，单库最多 500 MB。每日用量在 UTC 00:00 重置。一次同步可能读写多行，实际用量受日程数量、客户端请求方式和其他项目影响。可在 D1 的 **Metrics** 中查看。
+
+配额可能变化，请以 [D1 定价](https://developers.cloudflare.com/d1/platform/pricing/)、[D1 限制](https://developers.cloudflare.com/d1/platform/limits/) 和 [Workers 限制](https://developers.cloudflare.com/workers/platform/limits/) 为准。大文件或复杂重复日程也可能触及单次请求的 CPU 或内存限制。

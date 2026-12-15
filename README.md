@@ -1,67 +1,117 @@
-# 栖历 Qili
+# <img src="public/qili.svg" width="34" alt=""> 栖历 Qili
 
-一个自托管的个人日历。把 Google 日历导出的 ZIP 拖进网页，再在手机的系统日历里添加 CalDAV 账号，就能在两边查看和维护日程。每套部署仅有一个个人账号，运行在 Cloudflare Workers 和 D1。
+把 Google 日历带进手机自带的日历。栖历是一个部署在 Cloudflare 上的个人 CalDAV 服务，带中文网页日历。你可以继续用 Google 安排日程，也可以把旧日程搬到自己的账号，在网页和手机上一起管理。
 
-![桌面月历与当日议程，使用模拟日程](docs/desktop.webp)
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Chengeeker/Qili)
 
-[手机月历](docs/mobile.webp) · [深色外观](docs/darkdesktop.webp) · [首次设置](docs/setup.webp)
+[一键部署](#一键部署) · [手动部署](docs/deploy.md#手动部署) · [导入与订阅](#导入与订阅) · [手机同步](#手机同步) · [升级与备份](docs/deploy.md#升级与备份) · [常见问题](docs/deploy.md#常见问题)
 
-## 如何选择导入方式
+![栖历浅色月视图，右侧显示选中日期的日程](docs/desktop.webp)
 
-| 方式 | 适合的场景 | 更新方向 |
+[手机月历](docs/mobile.webp) · [深色月历](docs/darkdesktop.webp) · [首次建号](docs/setup.webp) · [导入面板](docs/import.png) · [手机设置](docs/phone.png)
+
+**每套部署只有一个个人账号，可以连接多台设备。** 网页和 CalDAV 服务运行在 Workers 上，账号与日程存在你自己 Cloudflare 账号的 D1 数据库中。可从免费套餐开始，无需购买服务器、准备域名或开通 KV、R2。[查看用量限制](docs/deploy.md#免费额度)
+
+## 一键部署
+
+第一次部署只需浏览器、Cloudflare 账号和 GitHub 账号。按钮会在你的 GitHub 账号下创建仓库副本，并由 Cloudflare 创建和绑定数据库、构建网页服务、运行建表脚本。
+
+> [!IMPORTANT]
+> 已经在使用栖历？请看[升级与备份](docs/deploy.md#升级与备份)。重复点击部署按钮会进入新项目的创建流程。
+
+### 1. 准备两串密钥
+
+用密码管理器分别生成两串随机字母和数字，**先保存，再填写**。这两串值由你自己设置，和网页登录密码分开保管。
+
+| 部署页面的字段 | 建议填写 | 什么时候用 |
 | --- | --- | --- |
-| Google 日历 ZIP | 搬走多个日历，在浏览器勾选要迁移的文件 | 导入后，网页和可写 CalDAV 客户端共用个人日历 |
-| 标准 ICS | 从其他日历应用迁移 VEVENT 日程 | 与 ZIP 相同，已有 UID 自动跳过 |
-| Google iCal 地址 | 继续在 Google 创建和修改日程 | 每小时拉取到独立只读日历，也能手动刷新 |
+| `SECRET_KEY` | 64 个随机字符 | 服务长期使用，保护登录和订阅地址。升级、恢复时保留原值 |
+| `SETUP_TOKEN` | 另生成 32 个随机字符 | 第一次打开网页时，填进「初始化密钥」一栏 |
 
-在电脑上进入 [Google 日历导出设置](https://calendar.google.com/calendar/u/0/r/settings/export)，下载 ZIP 后直接选择「导入与订阅」。压缩包在浏览器内解压，仅上传选中日历的内容。多个来源会合并到一个个人日历。分批导入中断时可重试，已写入的 UID 会跳过。需要保留 Google 后续修改时，请在「集成日历」复制 iCal 格式的非公开网址。对同一日历同时使用文件和订阅会看到两份日程。
+### 2. 在 Cloudflare 创建服务
 
-订阅支持一个 Google 日历地址。不会把网页或手机中的修改回写 Google。非公开网址相当于读取日历的凭证，请勿分享。更换或断开订阅会替换或移除本地订阅副本，保留 Google 原件和个人日历。
+1. 打开 **[Deploy to Cloudflare](https://deploy.workers.cloudflare.com/?url=https://github.com/Chengeeker/Qili)**，登录 Cloudflare，按提示连接 GitHub，选择你要使用的账号和新仓库名。
+2. 为 Worker 和 D1 选择未被占用的名称。可使用默认的 `qili` 和 `qili-data`，保留数据库绑定名 `DB`。
+3. 在 **Worker Secrets** 中填入上面两串值。展开构建设置，核对构建命令为 `npm run build`，部署命令为 `npm run deploy`。点击 **Deploy**。
+4. 构建成功后，在 **Workers & Pages → 你的 Worker → Settings → Domains & Routes** 打开自己的 HTTPS 地址。可以直接用 `workers.dev`，也可以[绑定自定义域名](docs/deploy.md#自定义域名)。
+
+如果没看到密钥输入框，按[配置运行时密钥](docs/deploy.md#配置运行时密钥)补齐后再建号。无需把密钥写进 GitHub 仓库。按钮无法使用时，可[下载完整部署包手动安装](docs/deploy.md#手动部署)。
+
+### 3. 创建个人账号
+
+打开刚部署的 HTTPS 地址，在「创建个人账号」页面的「初始化密钥」栏粘贴 **`SETUP_TOKEN`**。设置用户名和网页密码，点击「创建账号并登录」。[查看界面示例](docs/setup.webp)
+
+用户名支持中文，长度为 1～40 个字符，区分大小写。请避开英文冒号、正斜杠和反斜杠，也不能单独使用 `.` 或 `..`。网页密码为 8～32 个字符。
+
+进入月历后，试着新建一条日程并刷新页面。日程仍然可见，就可以开始迁移或订阅。建号成功后注册自动关闭，日常登录只需用户名和网页密码。
+
+## 导入与订阅
+
+打开网页的「导入与订阅」，按你打算在哪里修改日程来选。同一份日历同时导入和订阅会显示两份。
+
+| 你希望怎样使用 | 选择 | 后续更新 |
+| --- | --- | --- |
+| 继续在 Google 创建和修改日程 | 订阅 Google iCal 网址 | Google → 栖历 → 手机，只读 |
+| 把多个 Google 日历搬到栖历 | 导入 Google 日历 ZIP | 一次性复制到个人日历，之后可在栖历和可写 CalDAV 客户端间双向同步 |
+| 从其他应用迁移 | 导入标准 ICS 文件 | 与 ZIP 相同 |
+
+**订阅 Google 日历**
+
+在电脑上打开 [Google 日历设置](https://calendar.google.com/calendar/u/0/r/settings)，从「我的日历设置」选择日历，进入「集成日历」。点击 **「以 iCal 格式显示的非公开网址」** 右侧的复制按钮，将以 `/basic.ics` 结尾的链接粘贴到栖历，点击「保存并同步」。无需公开自己的日历。这个链接能读取日程，请勿分享或截图。
+
+支持订阅一个 Google 日历，默认每小时第 17 分钟检查更新，也可点「立即同步」。拉取失败会保留上次数据。已有日程时，连续两次成功获取到空日历才会清空副本。更换或取消订阅只影响栖历里的订阅副本，保留 Google 原件和个人日历。
+
+**导入 ZIP 或 ICS**
+
+在电脑上打开 [Google 日历导出设置](https://calendar.google.com/calendar/u/0/r/settings/export)，下载 ZIP，直接拖进栖历。勾选要迁移的日历，点击「导入个人日历」。建议[只导出日历](https://support.google.com/calendar/answer/37111?hl=zh-Hans)，避免上传整套 Google Takeout。其他日历应用导出的 `.ics` 也可以直接选择。
+
+ZIP 在浏览器内解压，只上传勾选的日历。多个来源合并到同一个个人日历。导入中断可以重试，已有相同 UID 的日程会跳过，保留你已做的修改。
+
+<details>
+<summary>查看导入与订阅界面</summary>
+
+<img src="docs/import.png" width="460" alt="上方选择 ZIP 或 ICS 文件，下方填写 Google 订阅网址">
+
+</details>
 
 ## 手机同步
 
-1. 首次访问自己的部署，用初始化密钥创建唯一账号。网页的「手机同步」中为每台设备分别生成密码，立即保存。
-2. 在手机的日历应用或系统设置中找到「添加账号」或「日程导入」，选择 CalDAV。填入栖历显示的 HTTPS 服务器地址、用户名和设备密码。若系统日历没有此选项，可使用支持 CalDAV 的日历客户端。若需手动填写端口，请启用 SSL 并使用 443。
-3. 若自动发现失败，尝试把服务器写为 `https://你的域名/dav/`。需要手动指定集合的客户端可以填 `/dav/calendars/用户名/personal/` 或 `/dav/calendars/用户名/google/`。
-4. 选中日历并执行同步。建议先创建一条测试日程，再核对网页和手机是否双向可见。不同系统版本的菜单、同步频率和写入能力可能不同。
+在栖历网页打开「手机同步」，填写方便自己辨认的设备名称，点击「生成设备密码」。**设备密码只显示一次**，每台设备分别生成，丢失后可以撤销并重新生成。修改网页密码会退出其他网页会话，已授权的设备仍可同步。
 
-设备密码仅显示一次，随时可以撤销。网页密码不能用于 CalDAV。网页修改密码会使其他网页会话失效，保留独立设备授权。
+在手机的日历应用或系统设置中选择「添加账号」或「日程导入」→ **CalDAV**。如果系统日历没有此选项，可以使用支持 CalDAV 的客户端。
 
-## 自行部署
+| 手机要求填写的项目 | 该填什么 |
+| --- | --- |
+| 服务器 | 从「手机同步」复制自己的 HTTPS 地址。仅接受主机名时填写域名 |
+| 用户名 | 栖历用户名，大小写与网页一致 |
+| 密码 | 刚生成的设备密码，网页登录密码和初始化密钥都不能用于手机同步 |
+| 安全连接与端口 | 开启 SSL/TLS，端口 `443` |
 
-需要 Node.js 22.16+、Cloudflare Workers、D1 和一个 GitHub 仓库。代码以 [MIT](LICENSE) 授权。请勿把个人配置、密钥、私密网址、真实日历或备份放进 Git 仓库。
+勾选要显示的日历，在网页的「个人日历」新建一条测试日程。等手机同步后，尝试在手机上修改它，再刷新网页核对。手机的刷新间隔、可写权限取决于客户端。订阅的「Google 日历」请回 Google 修改。
 
-1. Fork 仓库，启用 GitHub Actions。在自己的 main 分支运行 **Verify and bundle**。下载该次运行的 `qili-worker` 制品，将其中的 `index.js` 和 `SHA256SUMS` 解压到项目 `dist/`。使用与制品相同提交的网页文件。
-2. 安装锁定的依赖，登录 Cloudflare 并新建 D1 数据库。已有同名项目时请先检查归属，不要覆盖。
+<details>
+<summary>查看手机同步界面与手动路径</summary>
 
-```sh
-npm ci
-npx wrangler login
-npx wrangler d1 create qili-data
-```
+<img src="docs/phone.png" width="460" alt="手机同步页的示例地址、用户名和设备密码入口">
 
-3. 将上一步的 D1 UUID 传给初始化脚本。可在 UUID 后追加自定义 Worker 名称。脚本会创建本机配置及随机密钥，拒绝覆盖已有文件。
+若无法自动发现，尝试在服务器地址后加 `/dav/`。需要手动指定日历集合时，把下面的示例域名和用户名 `alice` 换成自己的信息。用户名中的中文或空格需要进行 URL 编码。
 
-```sh
-node scripts/init.mjs YOUR_D1_UUID
-npx wrangler d1 migrations apply qili-data --remote --config wrangler.local.jsonc
-npx wrangler deploy dist/index.js --no-bundle --config wrangler.local.jsonc --secrets-file .local/secrets.json
-```
+- 个人日历 `https://calendar.example.com/dav/calendars/alice/personal/`
+- 已订阅的 Google 日历 `https://calendar.example.com/dav/calendars/alice/google/`
 
-4. 打开 Wrangler 输出的 HTTPS 地址，从 `.local/setup.txt` 复制初始化密钥并设置账号。用户名支持 1～40 个字符，可使用中文、大小写字母、数字和中间空格，首尾空白会自动去除。为兼容 CalDAV，不能包含英文冒号、正反斜杠或控制字符，也不能仅用 `.` 或 `..`。用户名区分大小写。首次设置和修改网页密码时使用 8～32 个字符。旧密码仍可登录，手机继续使用独立的设备密码。首个账号创建后关闭注册。
-5. 妥善保管 `.local/secrets.json`。其中的服务密钥参与登录校验和订阅地址加密，升级时必须沿用。升级前按日历导出 ICS，并备份 D1、密钥和部署配置。将本机代码与新制品对齐，应用新增迁移后重新运行部署命令。工作流不含 Cloudflare 凭据，也不自动发布。
+</details>
 
-## 范围与限制
+## 使用范围与隐私
 
-- Web 支持明暗主题、月视图、每日议程、普通日程增删改、全天和跨日事件、ICS 备份。重复系列可查看和整组删除，请在支持 CalDAV 的客户端中编辑重复规则或单次例外。
-- CalDAV 提供发现、PROPFIND、calendar-query（VEVENT 时间窗及 UID）、calendar-multiget、sync-collection、GET、HEAD、条件 PUT / DELETE。固定集合，不含任务、会议邀请、共享、部分字段投影或忙闲查询。
-- 保存事件的重复规则、例外、提醒和引用的时区。浮动时间按 Asia/Shanghai 处理，网页按浏览器时区显示。过于复杂的规则可能无法在网页展开，仍可通过 CalDAV 获取完整资源。
-- ZIP 限 20 MiB，最多 128 个日历，合计解压不超过 32 MiB。单个 ICS 限 8 MiB，单个 UID 含重复例外及引用的时区限 512 KiB。支持未加密的标准 ZIP。建议只导出日历，避免上传整套 Google Takeout。
-- 面向个人小型日历。大文件、复杂重复规则、全库查询或订阅可能先触及 [Workers 限制](https://developers.cloudflare.com/workers/platform/limits/) 或 [D1 限制](https://developers.cloudflare.com/d1/platform/limits/)。Google 拉取失败会保留上次数据。已有日程的订阅连续两次成功返回空日历后才清空副本。
-- 网页使用安全 Cookie，设备通过 HTTPS Basic 认证。服务端用独立密钥校验密码派生值和设备密码，用 AES-GCM 加密订阅 URL。日程正文存放在 D1，部署管理员可以读取，不提供端到端加密。请定期导出和保护备份。
+- 网页支持浅色和深色外观、月视图、每日议程、普通日程的增删改、全天和跨日事件、按日历导出 ICS。重复系列可查看和整组删除，编辑重复规则或单次例外请使用支持该操作的 CalDAV 客户端。
+- 保留事件的重复规则、例外、提醒和引用的时区。没有时区的浮动时间按 `Asia/Shanghai` 解释，网页按浏览器时区显示。复杂规则可能无法在网页完整展开，CalDAV 仍可获取原始资源。
+- ZIP 上限 20 MiB，最多 128 个日历，合计解压不超过 32 MiB。单个 ICS 上限 8 MiB。单个 UID 连同重复例外和引用时区上限 512 KiB。请使用未加密的日历 ZIP。
+- 网页使用安全 Cookie，设备通过 HTTPS Basic 认证。栖历用 AES-GCM 加密保存 Google 订阅网址。日程正文存放在 D1，没有端到端加密，部署管理员可以读取。请使用自己信任的部署，定期[导出备份](docs/deploy.md#升级与备份)。
 
-## 验证
+## 开发与反馈
 
-`npm test` 运行 Node 测试和内存 SQLite 回归。GitHub Actions 还会用 Miniflare 在临时 D1 上验证实际 Worker 制品。可在隔离的测试实例中设置 `QILI_URL`、`QILI_USER` 和 `QILI_DEVICE`，执行 `node test/live-dav.mjs`。脚本会创建、更新并删除自己创建的测试日程，检查冲突保护和增量同步。协议回归无法代替特定机型和真实账号的验收。
+项目采用 [MIT 许可证](LICENSE)。[提交问题](https://github.com/Chengeeker/Qili/issues)时请附上客户端名称、版本、复现步骤和错误提示，遮盖账号、日程、域名及所有密钥和私密链接。
 
-参考 [Google 日历导出](https://support.google.com/calendar/answer/37111?hl=zh-Hans)、[Google iCal 订阅](https://support.google.com/calendar/answer/37648?hl=zh-Hans)、[CalDAV](https://www.rfc-editor.org/rfc/rfc4791) 与 [WebDAV Sync](https://www.rfc-editor.org/rfc/rfc6578)。
+`npm test` 运行 Node 和内存 SQLite 测试。GitHub Actions 使用隔离 D1 验证打包后的 Worker。查看[部署与验证指南](docs/deploy.md)了解手动安装、升级和 CalDAV 检查步骤。
+
+支持 [CalDAV](https://www.rfc-editor.org/rfc/rfc4791) 自动发现、PROPFIND、calendar-query（VEVENT 时间窗和 UID）、calendar-multiget、[增量同步](https://www.rfc-editor.org/rfc/rfc6578)、GET、HEAD 及条件 PUT / DELETE。日历集合固定，暂不支持任务、共享、会议邀请、部分字段投影和忙闲查询。
