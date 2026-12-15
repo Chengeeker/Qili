@@ -1,6 +1,7 @@
 // Explicit opt-in only. Run with node test/live-dav.mjs against a test installation.
 import { randomUUID } from 'node:crypto';
 import { SaxesParser } from 'saxes';
+import { normalizeUsername, usernameError } from '../public/username.js';
 
 let step = '检查 QILI_URL、QILI_USER 和 QILI_DEVICE';
 let lastStatus;
@@ -37,12 +38,13 @@ function parse(xml) {
 }
 
 async function run() {
-  const { QILI_URL, QILI_USER, QILI_DEVICE } = process.env;
+  const { QILI_URL, QILI_DEVICE } = process.env;
+  const QILI_USER = normalizeUsername(process.env.QILI_USER);
   const url = new URL(QILI_URL);
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
   check(url.protocol === 'https:' || (local && url.protocol === 'http:'));
   check(!url.username && !url.password && !url.search && !url.hash && ['/', '/dav', '/dav/'].includes(url.pathname));
-  check(QILI_USER && !/[:/\\\s]/.test(QILI_USER) && !['.', '..'].includes(QILI_USER) && QILI_DEVICE);
+  check(!usernameError(QILI_USER) && QILI_DEVICE);
   const authorization = 'Basic ' + Buffer.from(QILI_USER + ':' + QILI_DEVICE).toString('base64');
   const base = '/dav/calendars/' + encodeURIComponent(QILI_USER) + '/personal/';
   const uid = 'qili-live-' + randomUUID();

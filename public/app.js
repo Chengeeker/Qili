@@ -1,6 +1,7 @@
 import {readFiles} from './archive.js'
 import {batches} from './batches.js'
-import {derivePassword} from './password.js'
+import {derivePassword, validateNewPassword} from './password.js'
+import {normalizeUsername, usernameError} from './username.js'
 import {eventData, initCalendar, monthRange, node, openEvent} from './calendar.js'
 
 const $ = id => document.getElementById(id)
@@ -117,12 +118,11 @@ function startSession(setup) {
   for (const id of ['setup-token','repeat-password','username-hint']) $(id).hidden = !setup
   signIn.elements.token.disabled = signIn.elements.repeat.disabled = !setup
   signIn.elements.password.autocomplete = setup ? 'new-password' : 'current-password'
-  signIn.elements.password.placeholder = setup ? '12–128 个字符' : '输入登录密码'
+  signIn.elements.password.placeholder = setup ? '8～32 个字符' : '输入登录密码'
   const now = new Date()
   $('day-print').textContent = String(now.getDate()).padStart(2,'0')
   $('week-print').textContent = now.toLocaleDateString('zh-CN',{weekday:'long'})
   $('month-print').textContent = now.toLocaleDateString('zh-CN',{year:'numeric',month:'long'})
-  if (setup) signIn.elements.username.pattern = '[a-z0-9][a-z0-9._\\-]{2,39}'
   show('auth')
 }
 
@@ -134,8 +134,14 @@ $('reveal').onclick = () => {
 }
 
 submit('sign-in', async ({token,username,password,repeat}, form) => {
-  username = username.trim()
-  if (initialSetup && repeat !== password) throw new Error('两次输入的密码不一致')
+  username = normalizeUsername(username)
+  const invalid = usernameError(username)
+  if (invalid) throw new Error(invalid)
+  // Existing passwords may exceed the new limit. Never truncate them on login.
+  if (initialSetup) {
+    validateNewPassword(password)
+    if (repeat !== password) throw new Error('两次输入的密码不一致')
+  }
   const key = await derivePassword(username,password)
   await api(initialSetup ? 'setup' : 'login', {username,password:key,token:token?.trim()})
   form.reset()
@@ -247,6 +253,7 @@ settings.onclose = () => {
 }
 
 submit('password', async ({oldPassword,password,repeat},form) => {
+  validateNewPassword(password)
   if (repeat !== password) throw new Error('两次输入的新密码不一致')
   await api('password',{
     oldPassword:await derivePassword(state.username,oldPassword),

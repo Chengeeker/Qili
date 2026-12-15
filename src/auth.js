@@ -1,4 +1,5 @@
 import { assert, bytes, hex, json, random } from './common.js'
+import { normalizeUsername, usernameError } from '../public/username.js'
 
 const cookieName = '__Host-qili'
 const lifetime = 14 * 86400
@@ -50,10 +51,13 @@ export async function deviceUser(request,env) {
   const auth = request.headers.get('Authorization')
   if (!auth || !/^Basic /i.test(auth) || auth.length > 512) return null
   let decoded
-  try { decoded = atob(auth.slice(6)) } catch { return null }
+  try {
+    const raw = Uint8Array.from(atob(auth.slice(6)), ch => ch.charCodeAt(0))
+    decoded = new TextDecoder('utf-8', {fatal:true}).decode(raw)
+  } catch { return null }
   const sep = decoded.indexOf(':')
-  const username = decoded.slice(0,sep), password = decoded.slice(sep+1)
-  if (sep <= 0 || !/^[a-f0-9]{32}$/.test(password)) return null
+  const username = normalizeUsername(decoded.slice(0,sep)), password = decoded.slice(sep+1)
+  if (sep <= 0 || usernameError(username) || !/^[a-f0-9]{32}$/.test(password)) return null
   const match = await env.DB.prepare('SELECT username FROM owner JOIN devices ON devices.digest=? WHERE owner.username=?')
     .bind(await mac(env,'device',password), username).first()
   return match?.username
@@ -61,7 +65,8 @@ export async function deviceUser(request,env) {
 
 export async function credentials(env,request,action,data,user) {
   const db = env.DB
-  const {username,password} = data
+  const username = normalizeUsername(data.username)
+  const {password} = data
   if (action === 'logout') {
     if (user) await db.prepare('DELETE FROM sessions WHERE digest=?').bind(user.digest).run()
     return json({},200,{'Set-Cookie':cookie('',0)})
@@ -84,7 +89,8 @@ export async function credentials(env,request,action,data,user) {
   assert(validDigest(password),400,'请使用栖历登录页面输入密码')
   if (action === 'setup') {
     assert(!row,409,'已有个人账号，请直接登录')
-    assert(typeof username === 'string' && /^[a-z0-9][a-z0-9._-]{2,39}$/.test(username),400,'用户名格式不正确')
+    const invalid = usernameError(username)
+    assert(!invalid,400,invalid)
     assert(env.SETUP_TOKEN?.length >= 24,503,'服务尚未配置初始化密钥')
     const ok = typeof data.token === 'string' && await verify(env,'setup',data.token.trim(),await mac(env,'setup',env.SETUP_TOKEN))
     if (!ok) {

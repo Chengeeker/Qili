@@ -63,16 +63,16 @@
         <span class="field"><svg class="icon"><use href="#key"/></svg><input type="password" name="token" autocomplete="off" required disabled placeholder="输入部署时生成的密钥"></span>
       </label>
       <label>用户名
-        <span class="field"><svg class="icon"><use href="#profile"/></svg><input name="username" required maxlength="40" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="输入用户名"></span>
-        <small id="username-hint" hidden>3–40 位，使用小写字母、数字、点、短横线或下划线，以字母或数字开头。</small>
+        <span class="field"><svg class="icon"><use href="#profile"/></svg><input name="username" required autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="输入用户名"></span>
+        <small id="username-hint" hidden>1～40 个字符，支持中文、大小写字母和空格。</small>
       </label>
       <label for="pass">密码</label>
       <div class="field">
-        <svg class="icon"><use href="#lock"/></svg><input name="password" id="pass" type="password" autocomplete="current-password" maxlength="128" required>
+        <svg class="icon"><use href="#lock"/></svg><input name="password" id="pass" type="password" autocomplete="current-password" required>
         <button id="reveal" type="button" class="square" aria-label="显示密码"><svg class="icon"><use href="#eye"/></svg></button>
       </div>
       <label id="repeat-password" hidden>确认密码
-        <span class="field"><svg class="icon"><use href="#lock"/></svg><input name="repeat" type="password" autocomplete="new-password" maxlength="128" required disabled placeholder="再次输入密码"></span>
+        <span class="field"><svg class="icon"><use href="#lock"/></svg><input name="repeat" type="password" autocomplete="new-password" required disabled placeholder="再次输入密码"></span>
       </label>
       <p class="error" role="alert"></p>
       <button type="submit" class="primary"><span id="sign-in-label">登录</span><svg class="icon"><use href="#forward"/></svg></button>
@@ -214,8 +214,8 @@
         <p class="hint">修改后，手机仍可使用已有设备密码同步。</p>
         <input name="username" autocomplete="username" hidden>
         <label>当前密码<input name="oldPassword" type="password" autocomplete="current-password" required></label>
-        <label>新密码<input name="password" type="password" minlength="12" maxlength="128" required autocomplete="new-password" placeholder="12–128 个字符"></label>
-        <label>确认新密码<input name="repeat" type="password" minlength="12" maxlength="128" required autocomplete="new-password"></label>
+        <label>新密码<input name="password" type="password" required autocomplete="new-password" placeholder="8～32 个字符"></label>
+        <label>确认新密码<input name="repeat" type="password" required autocomplete="new-password"></label>
         <p class="error" role="alert"></p>
         <button class="primary" type="submit">保存密码</button>
       </form>

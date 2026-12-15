@@ -74,6 +74,57 @@ test('first owner only, same-origin and session epoch enforcement, independent a
   assert.equal((await month()).username,'owner')
 })
 
+test('owner names allow 1–40 Unicode code points while rejecting ambiguous DAV paths and Basic credentials',async () => {
+  const {account,post} = client()
+  for (const username of ['', '   ', '.', '..', '日:程', '日/程', '日\\程', '日\u0000程', '日\t程',
+    '日\u007f程', '日'.repeat(41), '𠮷'.repeat(41)]) {
+    await post('setup',{...account,username},400)
+  }
+  for (const username of ['栖', '𠮷'.repeat(40)]) {
+    const owner = client()
+    await owner.post('setup',{...owner.account,username})
+    assert.equal((await owner.month()).username,username)
+  }
+})
+
+test('normalized Chinese names with spaces work for web login, password changes and UTF-8 DAV discovery',async () => {
+  const {account,post,request,month} = client()
+  const username = '小栖 Café'
+  const alternate = username.normalize('NFD')
+  const {salt} = await request('/api/salt').then(r => r.json())
+  const shortPassword = random(4) // Eight characters, only the derived key goes over the wire.
+  const password = await stretch(alternate,shortPassword,salt)
+  await post('setup',{token:account.token,username:alternate,password})
+  assert.equal((await month()).username,username)
+  const device = await post('devices',{name:'手机'})
+  await post('logout')
+  await post('login',{username,password:await stretch(username,shortPassword,salt)})
+  const next = await stretch(username,random(16),salt)
+  await post('password',{oldPassword:password,password:next})
+  await post('logout')
+  await post('login',{username,password},401)
+  await post('login',{username:alternate,password:next})
+  assert.equal((await month()).username,username)
+
+  const find = (path,name,depth='0') => request(path,'PROPFIND',{
+    Authorization:'Basic '+Buffer.from(name+':'+device.password,'utf8').toString('base64'), Depth:depth,
+  })
+  const encoded = encodeURIComponent(username)
+  const principal = '/dav/principals/'+encoded+'/'
+  const home = '/dav/calendars/'+encoded+'/'
+  const root = await find('/dav/',alternate)
+  assert.equal(root.status,207)
+  assert.ok((await root.text()).includes('<D:current-user-principal><D:href>'+principal+'</D:href>'))
+  const owner = await find(principal,username)
+  assert.equal(owner.status,207)
+  assert.ok((await owner.text()).includes('<C:calendar-home-set><D:href>'+home+'</D:href>'))
+  const calendars = await find(home,username,'1')
+  assert.equal(calendars.status,207)
+  assert.ok((await calendars.text()).includes('<D:href>'+home+'personal/</D:href>'))
+  assert.equal((await find('/dav/calendars/'+encodeURIComponent(alternate)+'/personal/',username)).status,207)
+  assert.equal((await find(home,'另一位用户')).status,401)
+})
+
 test('web editor, calendar views, UID-safe import, export, conditional changes & tombstones',async () => {
   const {env,account,post,request,month} = client()
   await post('setup',account)

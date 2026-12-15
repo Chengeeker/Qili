@@ -48,7 +48,7 @@ npx wrangler d1 migrations apply qili-data --remote --config wrangler.local.json
 npx wrangler deploy dist/index.js --no-bundle --config wrangler.local.jsonc --secrets-file .local/secrets.json
 ```
 
-4. 打开 Wrangler 输出的 HTTPS 地址，从 `.local/setup.txt` 复制初始化密钥并设置账号。用户名为 3 至 40 位小写字母、数字、点、短横线或下划线，以字母或数字开头。网页密码需 12 至 128 个字符。首个账号创建后关闭注册。
+4. 打开 Wrangler 输出的 HTTPS 地址，从 `.local/setup.txt` 复制初始化密钥并设置账号。用户名支持 1～40 个字符，可使用中文、大小写字母、数字和中间空格，首尾空白会自动去除。为兼容 CalDAV，不能包含英文冒号、正反斜杠或控制字符，也不能仅用 `.` 或 `..`。用户名区分大小写。首次设置和修改网页密码时使用 8～32 个字符。旧密码仍可登录，手机继续使用独立的设备密码。首个账号创建后关闭注册。
 5. 妥善保管 `.local/secrets.json`。其中的服务密钥参与登录校验和订阅地址加密，升级时必须沿用。升级前按日历导出 ICS，并备份 D1、密钥和部署配置。将本机代码与新制品对齐，应用新增迁移后重新运行部署命令。工作流不含 Cloudflare 凭据，也不自动发布。
 
 ## 范围与限制

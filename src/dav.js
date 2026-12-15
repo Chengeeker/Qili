@@ -91,7 +91,7 @@ async function locate(path, p, store) {
   const group = parts[1];
   if (group !== 'principals' && group !== 'calendars') fail(404);
   if (parts.length === 2) return { path: `/dav/${group}/`, type: group };
-  if (parts[2] !== p.user) fail(404);
+  if (parts[2].normalize('NFC') !== p.user) fail(404);
   if (group === 'principals') {
     if (parts.length !== 3) fail(404);
     return { path: p.principal, type: 'principal' };
