@@ -4,7 +4,7 @@
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Chengeeker/Qili)
 
-[一键部署](#一键部署) · [手动部署](docs/deploy.md#手动部署) · [导入与订阅](#导入与订阅) · [手机同步](#手机同步) · [升级与备份](docs/deploy.md#升级与备份) · [常见问题](docs/deploy.md#常见问题)
+[一键部署](#一键部署) · [手动部署](docs/deploy.md#手动部署) · [Android 客户端](docs/android.md) · [导入与订阅](#导入与订阅) · [手机同步](#手机同步) · [升级与备份](docs/deploy.md#升级与备份) · [常见问题](docs/deploy.md#常见问题)
 
 ![栖历浅色月视图，右侧显示选中日期的日程](docs/desktop.webp)
 
@@ -75,6 +75,10 @@ ZIP 在浏览器内解压，只上传勾选的日历。多个来源合并到同�
 </details>
 
 ## 手机同步
+
+**Android 用户**可以使用[栖历客户端](docs/android.md)迁移本地日程、检查重复项并在后台同步，日常查看和编辑继续用系统日历。换机后登录同一个栖历账号，允许日历权限即可恢复「个人日历」。同一台手机上请为同一个日历选择一种同步方式，避免多个客户端重复显示和提醒。
+
+**使用手机自带的 CalDAV 或其他客户端**
 
 在栖历网页打开「手机同步」，填写方便自己辨认的设备名称，点击「生成设备密码」。**设备密码只显示一次**，每台设备分别生成，丢失后可以撤销并重新生成。修改网页密码会退出其他网页会话，已授权的设备仍可同步。
 

@@ -76,7 +76,8 @@ class ScreenTest {
         compose.onNodeWithText("登录栖历").assertIsNotEnabled()
         compose.onNodeWithTag("server").performTextInput("calendar.example.com")
         compose.onNodeWithTag("username").performTextInput("青禾")
-        compose.onNodeWithTag("password").performTextInput("synthetic").performImeAction()
+        compose.onNodeWithTag("password").performTextInput("synthetic")
+        compose.onNodeWithTag("password").performImeAction()
         compose.onNodeWithText("允许访问并恢复").performScrollTo().performClick()
         compose.runOnIdle { assertEquals("https://calendar.example.com", demo.state.server) }
         capture("dashboard")

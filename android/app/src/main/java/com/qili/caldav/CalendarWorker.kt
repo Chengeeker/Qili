@@ -29,7 +29,8 @@ class CalendarWorker(context: Context, params: WorkerParameters) : Worker(contex
         private const val CHANGE = "qili-calendar-change"
         private fun observe(context: Context, policy: ExistingWorkPolicy) {
             val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED)
-                .addContentUriTrigger(CalendarContract.Events.CONTENT_URI, true)
+                // Some providers notify only the calendar authority (including reminder edits).
+                .addContentUriTrigger(CalendarContract.CONTENT_URI, true)
                 .setTriggerContentUpdateDelay(15, TimeUnit.SECONDS)
                 .setTriggerContentMaxDelay(90, TimeUnit.SECONDS)
                 .build()
