@@ -178,8 +178,8 @@
     </section>
     <section id="mobile" hidden>
       <section>
-      <h3><svg class="icon"><use href="#phone"/></svg>接入 OPPO 日历</h3>
-      <p class="hint">打开系统日历的「日程导入」或「添加账号」，选择 CalDAV。使用下方地址、用户名和独立设备密码登录，勾选要同步的日历。</p>
+      <h3><svg class="icon"><use href="#phone"/></svg>手机同步</h3>
+      <p class="hint">先在下方生成设备密码，再到手机的日历应用或系统设置中添加 CalDAV 账号。填入服务器地址、用户名和设备密码，选择要同步的日历。</p>
       <div class="credentials">
         <div class="line"><div>服务器地址<strong id="server"></strong></div><button data-copy="server" class="square" aria-label="复制服务器地址"><svg class="icon"><use href="#copy"/></svg></button></div>
         <div class="line"><div>用户名<strong id="user"></strong></div><button data-copy="user" class="square" aria-label="复制用户名"><svg class="icon"><use href="#copy"/></svg></button></div>
@@ -189,7 +189,7 @@
       <section>
       <h3><svg class="icon"><use href="#key"/></svg>设备密码</h3>
       <form id="create-device">
-        <label>设备名称<input name="name" placeholder="例如 OPPO 手机" maxlength="50" required></label>
+        <label>设备名称<input name="name" placeholder="例如「我的手机」" maxlength="50" required></label>
         <button class="primary" type="submit">生成设备密码</button>
       </form>
       <div class="credentials generated" id="new-password" hidden>
