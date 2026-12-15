@@ -328,9 +328,9 @@ function renderSources() {
   $('subscription').hidden = !google
   $('connect').hidden = !!google
   $('connect').reset()
+  $('google-error').textContent = google?.error || ''
   if (google) {
     $('last-sync').textContent = google.lastSync ? '最近同步　' + new Date(google.lastSync).toLocaleString('zh-CN') : '尚未同步'
-    $('source-error').textContent = google.error || ''
   }
   $('downloads').replaceChildren()
   for (const calendar of calendars) {

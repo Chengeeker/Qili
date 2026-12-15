@@ -161,7 +161,7 @@ test('Google snapshot, encrypted URL, validated host, conditional refresh, failu
   await post('google',{url:url.replace('google.com','google.com.invalid')},400)
   assert.equal(mock.mock.callCount(),0)
   await post('google',{url})
-  assert.equal(mock.mock.calls[0].arguments[1].redirect,'error')
+  assert.equal(mock.mock.calls[0].arguments[1].redirect,'manual')
   assert.equal((await month()).events[0].calendarId,'google')
   const row = await env.DB.prepare('SELECT * FROM subscription').first()
   assert.ok(row.encrypted && !row.encrypted.includes('private-example'))
@@ -185,6 +185,54 @@ test('Google snapshot, encrypted URL, validated host, conditional refresh, failu
   assert.equal((await month()).google,null)
   await assert.rejects(store.replaceFeed(row.revision,row.encrypted,[],null),{status:409})
   assert.equal((await store.calendars()).length,1)
+})
+
+test('Google failures distinguish a web link, a private calendar and download or parsing errors without exposing URLs', async t => {
+  const {account,post,month} = client()
+  await post('setup',account)
+  const base = 'https://calendar.google.com/calendar/'
+  const url = base+'ical/owner%40example.com/private-example/basic.ics'
+  const mock = t.mock.method(globalThis,'fetch',async () => {throw new Error('Failed: '+url)})
+  assert.match((await post('google',{url:base+'embed?src=owner'},400)).error,/展示网页/)
+  assert.equal(mock.mock.callCount(),0)
+  const {error} = await post('google',{url},502)
+  assert.match(error,/连接 Google 日历失败.*未保存订阅/)
+  assert.doesNotMatch(error,/private-example|owner|已保留/)
+  for (const [status,pattern] of [[302,/跳转/],[403,/公开日历/],[404,/非公开网址/],[429,/频率/],[503,/503/]]) {
+    mock.mock.mockImplementation(async () => new Response(null,{status,headers:{Location:url}}))
+    const result = await post('google',{url:url.replace('private-example','public')},502)
+    assert.match(result.error,pattern)
+    assert.ok(result.error.includes('HTTP '+status))
+    assert.doesNotMatch(result.error,/private-example|owner|已保留/)
+  }
+  mock.mock.mockImplementation(async () => new Response(null,{headers:{'Content-Length':String(9*1024*1024)}}))
+  assert.match((await post('google',{url},502)).error,/8 MiB/)
+  mock.mock.mockImplementation(async () => new Response('<html>'+url+'</html>'))
+  assert.match((await post('google',{url},502)).error,/日历文件/)
+  mock.mock.mockImplementation(async () => new Response(sample.replace('UID:one','UID:')))
+  assert.match((await post('google',{url},502)).error,/无法解析/)
+  assert.equal((await month()).google,null)
+})
+
+test('Google feed replacement and failed refresh preserve the existing subscription and events',async t => {
+  const {env,account,post,month} = client()
+  await post('setup',account)
+  const url = 'https://calendar.google.com/calendar/ical/owner%40example.com/private-example/basic.ics'
+  const mock = t.mock.method(globalThis,'fetch',async () => new Response(sample))
+  await post('google',{url})
+  const row = () => env.DB.prepare('SELECT * FROM subscription').first()
+  const original = await row()
+  mock.mock.mockImplementation(async () => new Response(null,{status:302,headers:{Location:url}}))
+  const failed = await post('google',{url:url.replace('private-example','public')},502)
+  assert.match(failed.error,/302.*保留原订阅/)
+  assert.deepEqual(await row(),original)
+  mock.mock.mockImplementation(async () => {throw new Error(url)})
+  const refresh = await post('refresh',{},502)
+  assert.match(refresh.error,/连接 Google 日历失败.*保留原订阅/)
+  assert.doesNotMatch(refresh.error,/private-example|owner/)
+  assert.equal((await row()).error,refresh.error)
+  assert.equal((await row()).encrypted,original.encrypted)
+  assert.equal((await month()).events[0].title,'出行')
 })
 
 test('failed passwords are rate limited',async () => {

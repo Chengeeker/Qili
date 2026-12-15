@@ -155,9 +155,9 @@
       </form>
       <section>
         <h3><svg class="icon"><use href="#sync"/></svg>订阅 Google 日历</h3>
-        <p class="hint">每小时单向更新，网页和手机上只读。在 Google 日历网页版的「设置 → 对应日历 → 集成日历」复制 iCal 格式的私密或公开地址。请勿分享私密地址。</p>
+        <p class="hint">每小时自动更新，网页和手机上只读。在 Google 日历网页版打开「设置 → 我的日历设置 → 选择日历 → 集成日历」，点击「以 iCal 格式显示的非公开网址」右侧的复制按钮。无需公开日历，请勿分享该网址。</p>
         <div id="subscription" hidden>
-          <p id="last-sync"></p><p id="source-error" class="error"></p>
+          <p id="last-sync"></p>
           <div class="actions">
             <button id="refresh" class="secondary">立即同步</button>
             <button id="replace-source">更换地址</button>
@@ -165,7 +165,7 @@
           </div>
         </div>
         <form id="connect">
-          <label>Google iCal 地址<input type="url" name="url" required autocomplete="off" spellcheck="false" placeholder="https://calendar.google.com/calendar/ical/…"></label>
+          <label>Google iCal 地址<input type="url" name="url" required autocomplete="off" spellcheck="false" placeholder="https://calendar.google.com/…/basic.ics"></label>
           <button class="primary" type="submit">保存并同步</button>
         </form>
         <p class="error" role="alert" id="google-error"></p>
