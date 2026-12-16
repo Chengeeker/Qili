@@ -2,7 +2,7 @@
 
 [返回项目首页](../README.md) · [手动部署](#手动部署) · [自定义域名](#自定义域名) · [部署检查](#部署检查) · [升级与备份](#升级与备份) · [常见问题](#常见问题)
 
-初次使用建议从首页的[一键部署](../README.md#一键部署)开始。如果已经有自己的 Worker 和日历数据，请直接看[升级与备份](#升级与备份)。
+初次使用建议从首页的[一键部署](../README.md#一键部署)开始，无需提前 Fork。如果从 Workers 控制台手动连接 GitHub，请[先 Fork 再连接 GitHub](#先-fork-再连接-github)。已有 Worker 和日历数据时，请直接看[升级与备份](#升级与备份)。
 
 ## 一键部署的配置
 
@@ -18,7 +18,18 @@
 | Deploy command | `npm run deploy` | 先通过 `DB` 绑定执行待应用的 D1 迁移，成功后上传 Worker 和 `public/` |
 | 定时任务 | `17 * * * *` | 配置文件已包含。连接 Google 后每小时检查一次，不必再建定时任务 |
 
-以 `wrangler.jsonc` 为模板时，全零的 `database_id` 只是占位符。按钮会把新数据库的 ID 写入**你的仓库副本**。如果你直接将一个普通 Fork 接入 Workers Builds，请先创建 D1，核对绑定指向自己的实际数据库，并配置下面的运行时密钥。
+一键部署时，Cloudflare 会把新数据库的 ID 写入你的仓库副本。请继续[配置运行时密钥](#配置运行时密钥)，跳过下面的 Fork 步骤。
+
+### 先 Fork 再连接 GitHub
+
+适用于从 Cloudflare 控制台新建 Worker 并选择「连接 GitHub」的用户。公开仓库可供阅读和复制，连接自动部署还需要[相应的 GitHub 仓库授权](https://developers.cloudflare.com/workers/ci-cd/builds/git-integration/github-integration/)。
+
+1. 点击 **[Fork 栖历](https://github.com/Chengeeker/Qili/fork)**，在 **Owner** 中选择自己的账号，点击 **Create fork**。已有副本可直接使用。
+2. 在自己的 Cloudflare 账号中创建 D1 数据库。在副本的 `wrangler.jsonc` 中把全零的 `database_id` 换成新数据库的 ID，核对 `database_name` 和 Worker 的 `name`，保留绑定名 `DB`。不要把密钥写入仓库。
+3. 在 **Workers & Pages** 创建 Worker，选择连接 GitHub。授权 Cloudflare 访问自己的副本，选择 **`你的用户名/Qili`** 和生产分支 `main`。如果 Fork 时改了仓库名，请选择对应的新名称。
+4. 按上表填写根目录、构建命令和部署命令。为 Worker [配置运行时密钥](#配置运行时密钥)，部署成功后[创建个人账号](../README.md#3-创建个人账号)。
+
+如果列表里找不到副本，请检查 GitHub 的 **Cloudflare Workers & Pages** 应用是否获准访问该仓库。之后可按需[跳过仅修改 Android 的构建](#跳过仅修改-android-的构建)。
 
 ### 跳过仅修改 Android 的构建
 
@@ -152,7 +163,7 @@ npx wrangler d1 export DB --remote --config wrangler.local.jsonc --output ../qil
 
 导出时，终端可能显示能下载整库的临时链接。请勿分享终端截图或日志。同一天再次导出时请换个文件名，避免覆盖之前的备份。
 
-**按钮部署**
+**一键部署或 Fork 后连接 GitHub**
 
 Cloudflare 跟踪你自己仓库的生产分支。上游发布更新时，核对差异并把需要的变更合并到自己的副本，保留自己的 Worker 名称、D1 绑定、域名和密钥。代码推送到生产分支后，Workers Builds 会按配置重新构建、迁移和发布。请检查 Deployments 中对应提交的状态。
 

@@ -4,6 +4,11 @@
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Chengeeker/Qili)
 
+> [!TIP]
+> **在 Cloudflare 控制台手动连接 GitHub？** 请先 [Fork 栖历到自己的 GitHub 账号](https://github.com/Chengeeker/Qili/fork)，再选择 `你的用户名/Qili`，不要直接选择上游仓库 `Chengeeker/Qili`。[查看配置步骤](docs/deploy.md#先-fork-再连接-github)
+>
+> **点击上方一键部署按钮？** Cloudflare 会自动在你的 GitHub 账号下创建副本，无需提前 Fork。
+
 [**下载 Android 正式版**](https://github.com/Chengeeker/Qili/releases/latest) · Android 8.0 及以上，arm64-v8a。已有栖历站点的用户可以直接安装，登录自己的服务器。
 
 [一键部署](#一键部署) · [手动部署](docs/deploy.md#手动部署) · [Android 客户端](docs/android.md) · [导入与订阅](#导入与订阅) · [手机同步](#手机同步) · [升级与备份](docs/deploy.md#升级与备份) · [常见问题](docs/deploy.md#常见问题)
@@ -16,7 +21,9 @@
 
 ## 一键部署
 
-第一次部署只需浏览器、Cloudflare 账号和 GitHub 账号。按钮会在你的 GitHub 账号下创建仓库副本，并由 Cloudflare 创建和绑定数据库、构建网页服务、运行建表脚本。
+第一次部署只需浏览器、Cloudflare 账号和 GitHub 账号。下面以一键部署为例，Cloudflare 会自动创建仓库副本、绑定数据库、构建网页服务并运行建表脚本。已经 Fork 并准备使用自己的仓库？请直接按[手动连接 GitHub 的步骤](docs/deploy.md#先-fork-再连接-github)操作。
+
+两种方式都会连接你自己的仓库。上游更新不会自动发布到你的站点，后续请按[升级与备份](docs/deploy.md#升级与备份)操作。
 
 > [!IMPORTANT]
 > 已经在使用栖历？请看[升级与备份](docs/deploy.md#升级与备份)。重复点击部署按钮会进入新项目的创建流程。
