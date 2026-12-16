@@ -29,7 +29,12 @@
 3. 在 **Workers & Pages** 创建 Worker，选择连接 GitHub。授权 Cloudflare 访问自己的副本，选择 **`你的用户名/Qili`** 和生产分支 `main`。如果 Fork 时改了仓库名，请选择对应的新名称。
 4. 按上表填写根目录、构建命令和部署命令。为 Worker [配置运行时密钥](#配置运行时密钥)，部署成功后[创建个人账号](../README.md#3-创建个人账号)。
 
-如果列表里找不到副本，请检查 GitHub 的 **Cloudflare Workers & Pages** 应用是否获准访问该仓库。之后可按需[跳过仅修改 Android 的构建](#跳过仅修改-android-的构建)。
+如果列表里找不到副本，在 GitHub 的 **Settings → Applications** 核对两处设置。
+
+- **Installed GitHub Apps** 决定 Cloudflare 能访问哪些仓库。打开 **Cloudflare Workers and Pages**，确认授权范围包含你的副本。只部署栖历时，选中这一个仓库即可。
+- **Authorized GitHub Apps** 显示你本人授权的应用。确认当前 GitHub 账号已授权 Cloudflare，并在 Cloudflare 中选择了副本所属的账号。
+
+如果已安装的应用提示新增仓库管理和代码写入权限，连接已有仓库、部署后续更新可以继续使用原权限。详见 [Cloudflare 的权限变更说明](https://developers.cloudflare.com/workers/platform/changelog/#2024-12-19)。连接后可按需[跳过仅修改 Android 的构建](#跳过仅修改-android-的构建)。
 
 ### 已有站点连接 GitHub
 
@@ -51,6 +56,8 @@ node --input-type=module -e "import {migrationDigest} from './scripts/deploy-exi
 ```
 
 连接后，如果控制台提示推送提交以开始第一次构建，请先[设置构建监视路径](#跳过仅修改-android-的构建)，再向生产分支推送一次会触发构建的改动。在「部署」页核对提交和流量分配，最后用原域名打开日历，确认历史日程仍可查看。如果出现「创建个人账号」，请先检查 D1 绑定，切勿重新建号。
+
+**GitHub 上的绿色对勾能证明已经上线吗？** 展开对应提交的检查列表。`Verify and bundle` 只验证代码并生成部署包。使用 Workers Builds 时，还应看到 [Cloudflare 的构建检查](https://developers.cloudflare.com/workers/ci-cd/builds/git-integration/github-integration/)。如果只有前者，请核对生产分支、构建开关和本次改动的文件路径。
 
 ### 跳过仅修改 Android 的构建
 
