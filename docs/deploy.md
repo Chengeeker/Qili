@@ -20,6 +20,14 @@
 
 以 `wrangler.jsonc` 为模板时，全零的 `database_id` 只是占位符。按钮会把新数据库的 ID 写入**你的仓库副本**。如果你直接将一个普通 Fork 接入 Workers Builds，请先创建 D1，核对绑定指向自己的实际数据库，并配置下面的运行时密钥。
 
+### 跳过仅修改 Android 的构建
+
+栖历的 Android 工程在 `android/`，由 GitHub Actions 的 **Android** 工作流编译。网页工作流 **Verify and bundle** 会跳过只修改 `android/` 或 `.github/workflows/android.yml` 的推送和拉取请求。包含网页或服务端改动时仍会运行。两个工作流都不向正式站点部署。
+
+通过 Git 连接的 **Cloudflare Workers Builds** 有独立的触发规则，默认会检查整个仓库。想跳过仅更新安卓的提交，可以在 Cloudflare 控制台选择自己的 Worker，打开 **Settings → Build → Build watch paths**。如果仍使用默认配置，保留 **Include paths** 的 `*`，在 **Exclude paths** 中分别添加 `android/*` 和 `.github/workflows/android.yml`。已有自定义规则时，请在原有排除列表中追加。手动上传部署包的用户无需设置。
+
+一次普通推送同时修改 `android/` 和 `src/` 时，服务端仍会构建。空推送、包含至少 20 个提交或至少 3000 个文件改动的推送可能跳过过滤，详见 [Cloudflare 构建监视路径](https://developers.cloudflare.com/workers/ci-cd/builds/build-watch-paths/)。无论如何触发，当前部署命令只上传 Worker 与 `public/`，安卓源码和 GitHub Release 的 APK 都不会成为网页资源。
+
 ### 配置运行时密钥
 
 用密码管理器生成两串独立、无空格的随机字母数字串。把字段名和对应的值成对保存在密码管理器中。Cloudflare 保存 Secret 后无法再显示原值。

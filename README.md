@@ -4,6 +4,8 @@
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Chengeeker/Qili)
 
+[**下载 Android 正式版**](https://github.com/Chengeeker/Qili/releases/latest) · Android 8.0 及以上，arm64-v8a。已有栖历站点的用户可以直接安装，登录自己的服务器。
+
 [一键部署](#一键部署) · [手动部署](docs/deploy.md#手动部署) · [Android 客户端](docs/android.md) · [导入与订阅](#导入与订阅) · [手机同步](#手机同步) · [升级与备份](docs/deploy.md#升级与备份) · [常见问题](docs/deploy.md#常见问题)
 
 ![栖历浅色月视图，右侧显示选中日期的日程](docs/desktop.webp)
@@ -76,7 +78,7 @@ ZIP 在浏览器内解压，只上传勾选的日历。多个来源合并到同�
 
 ## 手机同步
 
-**Android 用户**可以使用[栖历客户端](docs/android.md)迁移本地日程、检查重复项并在后台同步，日常查看和编辑继续用系统日历。换机后登录同一个栖历账号，允许日历权限即可恢复「个人日历」。同一台手机上请为同一个日历选择一种同步方式，避免多个客户端重复显示和提醒。
+**Android 用户**可以[下载已签名的 APK](https://github.com/Chengeeker/Qili/releases/latest)，按[客户端指南](docs/android.md)迁移本地日程、检查重复项并在后台同步，日常查看和编辑继续用系统日历。换机后登录同一个栖历账号，允许日历权限即可恢复「个人日历」。同一台手机上请为同一个日历选择一种同步方式，避免多个客户端重复显示和提醒。
 
 **使用手机自带的 CalDAV 或其他客户端**
 
@@ -121,5 +123,7 @@ ZIP 在浏览器内解压，只上传勾选的日历。多个来源合并到同�
 项目采用 [MIT 许可证](LICENSE)。[提交问题](https://github.com/Chengeeker/Qili/issues)时请附上客户端名称、版本、复现步骤和错误提示，遮盖账号、日程、域名及所有密钥和私密链接。
 
 `npm test` 运行 Node 和内存 SQLite 测试。GitHub Actions 使用隔离 D1 验证打包后的 Worker。查看[部署与验证指南](docs/deploy.md)了解手动安装、升级和 CalDAV 检查步骤。
+
+Android 和网页共用仓库，分别构建。Cloudflare 部署只上传 Worker 和 `public/` 静态资源。已连接 Git 的 Worker 可以[设置构建监视路径](docs/deploy.md#跳过仅修改-android-的构建)，减少重复构建。
 
 支持 [CalDAV](https://www.rfc-editor.org/rfc/rfc4791) 自动发现、PROPFIND、calendar-query（VEVENT 时间窗和 UID）、calendar-multiget、[增量同步](https://www.rfc-editor.org/rfc/rfc6578)、GET、HEAD 及条件 PUT / DELETE。日历集合固定，暂不支持任务、共享、会议邀请、部分字段投影和忙闲查询。
