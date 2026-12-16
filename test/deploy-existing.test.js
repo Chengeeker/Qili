@@ -5,7 +5,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } f
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { existingConfig, migrationDigest } from '../scripts/deploy-existing.mjs'
+import { checkActionsTarget, existingConfig, migrationDigest } from '../scripts/deploy-existing.mjs'
 
 const template = {name:'calendar', d1_databases:[{binding:'DB',database_id:'00000000-0000-0000-0000-000000000000'}]}
 const env = {QILI_D1_ID:randomUUID(),QILI_DOMAIN:'calendar.example.com',QILI_ZONE:'example.com'}
@@ -27,6 +27,31 @@ test('missing, conflicting and malformed production settings stop the deployment
     assert.throws(() => existingConfig(template,{...env,QILI_DOMAIN}))
   assert.throws(() => existingConfig(existingConfig(template,env),env),/路由/)
   assert.throws(() => existingConfig(existingConfig(template,env),{...env,QILI_D1_ID:randomUUID()}),/其他数据库/)
+})
+
+test('Actions checks the deployed database and encryption key before publishing',async () => {
+  const target = existingConfig(template,{QILI_D1_ID:env.QILI_D1_ID})
+  const settings = {
+    CLOUDFLARE_ACCOUNT_ID:'a'.repeat(32), CLOUDFLARE_API_TOKEN:'unit-test',
+    QILI_MIGRATIONS_SHA256:'b'.repeat(64)
+  }
+  const key = {type:'secret_text',name:'SECRET_KEY'}
+  const db = {type:'d1',name:'DB',id:env.QILI_D1_ID}
+  const inspect = (bindings,status = 200) => checkActionsTarget(target,settings.QILI_MIGRATIONS_SHA256,settings,
+    async (url,options) => {
+      assert.equal(url,`https://api.cloudflare.com/client/v4/accounts/${settings.CLOUDFLARE_ACCOUNT_ID}/workers/scripts/calendar/settings`)
+      assert.equal(options.redirect,'error')
+      assert.equal(options.headers.Authorization,'Bearer unit-test')
+      return Response.json({success:true,result:{bindings}},{status})
+    })
+  await inspect([db,key])
+  await assert.rejects(inspect([key,{...db,id:randomUUID()}]),/DB 绑定/)
+  await assert.rejects(inspect([db]),/SECRET_KEY/)
+  await assert.rejects(inspect([db,key],403),/HTTP 403/)
+  const offline = () => assert.fail('invalid settings must fail before any request')
+  await assert.rejects(checkActionsTarget(target,'changed',settings,offline),/迁移有变化/)
+  await assert.rejects(checkActionsTarget(target,'',{},offline),/账号和令牌/)
+  await assert.rejects(checkActionsTarget(existingConfig(template,env),'',settings,offline),/域名/)
 })
 
 test('unchanged SQL skips D1 only with a verified digest, failed migrations block publishing',t => {
@@ -59,6 +84,11 @@ test('unchanged SQL skips D1 only with a verified digest, failed migrations bloc
   const failed = run({...verified,FAIL:'yes'})
   assert.equal(failed.status,2)
   assert.doesNotMatch(failed.stdout,/deploy dist/)
+  const blocked = run({...verified,CLOUDFLARE_ACCOUNT_ID:'a'.repeat(32),CLOUDFLARE_API_TOKEN:'unit-test',
+    QILI_DOMAIN:'',QILI_ZONE:''},'--actions')
+  assert.notEqual(blocked.status,0)
+  assert.match(blocked.stderr,/迁移有变化/)
+  assert.equal(blocked.stdout,'')
   const dry = run({},'--dry-run')
   assert.match(dry.stdout,/--dry-run/)
   assert.doesNotMatch(dry.stdout,/--remote/)

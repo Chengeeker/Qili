@@ -43,13 +43,43 @@ export function migrationDigest(dir = 'migrations') {
   return hash.digest('hex')
 }
 
-function deploy() {
+// GitHub Actions is restricted to an already initialized Worker. A migration
+// receipt never authorizes writing to D1 or creating a new database.
+export async function checkActionsTarget(config, digest, env, request = fetch) {
+  const account = env.CLOUDFLARE_ACCOUNT_ID
+  const token = env.CLOUDFLARE_API_TOKEN
+  if (!/^[0-9a-f]{32}$/i.test(account ?? '') || !token?.trim())
+    throw new Error('请检查 GitHub 生产环境的 Cloudflare 账号和令牌')
+  if (!/^[a-z0-9][a-z0-9-]*$/.test(config.name ?? '') || config.route || config.routes?.length)
+    throw new Error('Actions 发布只更新已有 Worker，域名请在 Cloudflare 控制台管理')
+  if (digest !== env.QILI_MIGRATIONS_SHA256)
+    throw new Error('数据库迁移有变化。请先备份、执行并确认迁移，再更新 QILI_MIGRATIONS_SHA256')
+  const expected = config.d1_databases.find(db => db.binding === 'DB').database_id
+  const url = `https://api.cloudflare.com/client/v4/accounts/${account}/workers/scripts/${config.name}/settings`
+  const res = await request(url, {
+    headers: {Authorization:`Bearer ${token}`}, redirect:'error', signal:AbortSignal.timeout(20000)
+  })
+  const data = await res.json().catch(() => null)
+  const bindings = data?.result?.bindings
+  if (!res.ok || !data?.success || !Array.isArray(bindings))
+    throw new Error(`无法核对已有 Worker（HTTP ${res.status}），请检查目标名称与令牌范围`)
+  const db = bindings.find(item => item.name === 'DB' && item.type === 'd1')
+  if (!db || db.id !== expected)
+    throw new Error('线上 DB 绑定与 QILI_D1_ID 不一致，已停止发布')
+  if (!bindings.some(item => item.name === 'SECRET_KEY' && item.type === 'secret_text'))
+    throw new Error('线上 Worker 缺少 SECRET_KEY，已停止发布')
+}
+
+async function deploy() {
   const config = existingConfig(JSON.parse(readFileSync('wrangler.jsonc','utf8')),process.env)
   const file = 'wrangler.local.build.jsonc'
   const digest = migrationDigest(config.d1_databases.find(db => db.binding === 'DB').migrations_dir)
   const args = process.argv.slice(2)
-  if (args.length && (args.length !== 1 || args[0] !== '--dry-run')) throw new Error('不支持的发布参数')
-  const dry = args.length === 1
+  if (args.length > 1 || (args.length && !['--dry-run','--actions'].includes(args[0])))
+    throw new Error('不支持的发布参数')
+  const dry = args[0] === '--dry-run'
+  const actions = args[0] === '--actions'
+  if (actions) await checkActionsTarget(config,digest,process.env)
   writeFileSync(file, JSON.stringify(config,null,2)+'\n', {mode:0o600,flag:'wx'})
   function wrangler(...args) {
     const cli = fileURLToPath(new URL('../node_modules/wrangler/bin/wrangler.js',import.meta.url))
@@ -57,9 +87,10 @@ function deploy() {
     if (result.error) throw result.error
     if (result.status !== 0) process.exit(result.status ?? 1)
   }
-  if (!dry && digest !== process.env.QILI_MIGRATIONS_SHA256)
+  if (!dry && !actions && digest !== process.env.QILI_MIGRATIONS_SHA256)
     wrangler('d1','migrations','apply','DB','--remote')
-  wrangler('deploy','dist/index.js','--no-bundle',...(dry ? ['--dry-run'] : []))
+  const flags = actions ? ['--keep-vars','--message',`GitHub Actions ${process.env.GITHUB_SHA}`] : []
+  wrangler('deploy','dist/index.js','--no-bundle',...flags,...(dry ? ['--dry-run'] : []))
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) deploy()
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await deploy()

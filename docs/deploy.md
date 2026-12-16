@@ -1,8 +1,8 @@
 # 栖历部署与维护
 
-[返回项目首页](../README.md) · [手动部署](#手动部署) · [自定义域名](#自定义域名) · [部署检查](#部署检查) · [升级与备份](#升级与备份) · [常见问题](#常见问题)
+[返回项目首页](../README.md) · [手动部署](#手动部署) · [Actions 自动部署](#用-github-actions-更新已有站点) · [自定义域名](#自定义域名) · [部署检查](#部署检查) · [升级与备份](#升级与备份) · [常见问题](#常见问题)
 
-初次使用建议从首页的[一键部署](../README.md#一键部署)开始，无需提前 Fork。如果从 Workers 控制台手动连接 GitHub，请[先 Fork 再连接 GitHub](#先-fork-再连接-github)。已有 Worker 和日历数据时，请直接看[升级与备份](#升级与备份)。
+初次使用建议从首页的[一键部署](../README.md#一键部署)开始，无需提前 Fork。如果从 Workers 控制台手动连接 GitHub，请[先 Fork 再连接 GitHub](#先-fork-再连接-github)。已有 Worker 和日历数据时，请先看[升级与备份](#升级与备份)。想让 GitHub 编译后直接更新原站点，可以[启用 Actions 自动部署](#用-github-actions-更新已有站点)。
 
 ## 一键部署的配置
 
@@ -38,7 +38,7 @@
 
 ### 已有站点连接 GitHub
 
-已有 Worker 和 D1，且真实配置只保存在本机时，请先[备份数据和配置](#升级与备份)。无需重新创建站点、替换运行时密钥或点击一键部署按钮。
+本节使用 **Cloudflare Workers Builds**。若选择[用 GitHub Actions 更新已有站点](#用-github-actions-更新已有站点)，跳过本节。已有 Worker 和 D1 时，请先[备份数据和配置](#升级与备份)。无需重新创建站点、替换运行时密钥或点击一键部署按钮。
 
 如果仓库仍使用栖历的全零数据库占位符，可以在现有 Worker 的 **Settings → Build** 连接自己的仓库，选择生产分支 `main`，关闭预览构建。根目录为 `/`，构建命令为 `npm run build`，部署命令为 **`npm run deploy:existing`**。确认仓库中的 Worker 名称、D1 名称和定时任务与现有站点一致。按需设置以下**构建变量**。
 
@@ -57,11 +57,11 @@ node --input-type=module -e "import {migrationDigest} from './scripts/deploy-exi
 
 连接后，如果控制台提示推送提交以开始第一次构建，请先[设置构建监视路径](#跳过仅修改-android-的构建)，再向生产分支推送一次会触发构建的改动。在「部署」页核对提交和流量分配，最后用原域名打开日历，确认历史日程仍可查看。如果出现「创建个人账号」，请先检查 D1 绑定，切勿重新建号。
 
-**GitHub 上的绿色对勾能证明已经上线吗？** 展开对应提交的检查列表。`Verify and bundle` 只验证代码并生成部署包。使用 Workers Builds 时，还应看到 [Cloudflare 的构建检查](https://developers.cloudflare.com/workers/ci-cd/builds/git-integration/github-integration/)。如果只有前者，请核对生产分支、构建开关和本次改动的文件路径。
+**GitHub 上的绿色对勾能证明已经上线吗？** 使用 Workers Builds 时，展开对应提交的检查列表，查找 [Cloudflare 的构建检查](https://developers.cloudflare.com/workers/ci-cd/builds/git-integration/github-integration/)。如果只有 GitHub Actions 的 `package` 任务通过，请核对生产分支、构建开关和本次改动的文件路径。
 
 ### 跳过仅修改 Android 的构建
 
-栖历的 Android 工程在 `android/`，由 GitHub Actions 的 **Android** 工作流编译。网页工作流 **Verify and bundle** 会跳过只修改 `android/` 或 `.github/workflows/android.yml` 的推送和拉取请求。包含网页或服务端改动时仍会运行。两个工作流都不向正式站点部署。
+栖历的 Android 工程在 `android/`，由 GitHub Actions 的 **Android** 工作流编译。网页工作流 **Verify and bundle** 会跳过只修改 `android/` 或 `.github/workflows/android.yml` 的推送和拉取请求。包含网页或服务端改动时仍会运行。只有主动[启用 Actions 自动部署](#用-github-actions-更新已有站点)后，网页工作流才会发布到原站点。
 
 通过 Git 连接的 **Cloudflare Workers Builds** 有独立的触发规则，默认会检查整个仓库。想跳过仅更新安卓的提交，可以在 Cloudflare 控制台选择自己的 Worker，打开 **Settings → Build → Build watch paths**。如果仍使用默认配置，保留 **Include paths** 的 `*`，在 **Exclude paths** 中分别添加 `android/*` 和 `.github/workflows/android.yml`。已有自定义规则时，请在原有排除列表中追加。手动上传部署包的用户无需设置。
 
@@ -79,6 +79,70 @@ node --input-type=module -e "import {migrationDigest} from './scripts/deploy-exi
 如果按钮页面已让你填写这两项，部署后只需检查名称。若未出现输入框或部署后缺少密钥，请在 [Cloudflare 控制台](https://dash.cloudflare.com/) 打开 **Workers & Pages → 你的 Worker → Settings → Variables and Secrets → Add**，类型选 **Secret**，逐项添加并部署。再刷新栖历页面。
 
 请区分 [Worker 运行时密钥和构建变量](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/#environment-variables)。只填在 **Build variables and secrets** 里的值，运行中的栖历读不到。仓库里的 `.dev.vars.example` 仅声明字段名，请保持空值。
+
+## 用 GitHub Actions 更新已有站点
+
+已经能登录栖历？可以让 [GitHub Actions 直接发布到 Cloudflare](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/)，无需 Workers Builds 或部署挂钩。测试通过后，工作流会校验本次生成的 `qili-deploy` 包，再用 Wrangler 上传其中的 Worker 和网页资源。
+
+### 1. 核对原站点
+
+1. [备份数据和配置](#升级与备份)，记下当前部署版本。在 Cloudflare 打开原 Worker 的 **Settings → Build**。如果已连接 Git，先停用生产分支自动构建，避免一次推送发布两遍。
+2. 在自己的仓库启用 **Actions**。还没有仓库可先 [Fork 栖历](https://github.com/Chengeeker/Qili/fork)。确认 `main` 中的 `wrangler.jsonc` 使用原 Worker 名称、D1 名称和绑定名 `DB`。其中 `database_id` 可保留全零占位符，已有实际值时必须和原库一致。
+3. 在 Cloudflare 的 **Domains & Routes** 管理已有域名，仓库配置中不要写 `route` 或 `routes`。核对 `workers_dev` 和 `triggers.crons` 与原站一致，发布时会应用仓库配置。默认 `17 * * * *` 每小时第 17 分钟检查 Google 订阅。
+
+### 2. 核对迁移并取得摘要
+
+下载自己仓库的 `main`，在含有 `package.json` 的目录中打开终端，准备 [Node.js 24](https://nodejs.org/)。使用原站点的 `wrangler.local.jsonc`。如果没有这个文件，在本机复制一份 `wrangler.jsonc` 并命名为 `wrangler.local.jsonc`，把副本中 `DB` 的 `database_id` 换成原库的 UUID。保留这份本机配置，勿提交到仓库。
+
+```sh
+npm ci
+npx wrangler login
+npx wrangler d1 migrations list DB --remote --config wrangler.local.jsonc
+```
+
+确认目标库的迁移全部执行成功，再运行下方命令，复制输出的 64 位摘要。如果还有待执行项，先按[迁移变更与回退](#迁移变更与回退)处理。
+
+```sh
+node --input-type=module -e "import {migrationDigest} from './scripts/deploy-existing.mjs'; console.log(migrationDigest())"
+```
+
+### 3. 设置生产环境和密钥
+
+1. 在 Cloudflare 选择原账号，打开 **Manage account → Account API tokens → Create token**，选择 **Start from scratch**。创建[账户 API 令牌](https://developers.cloudflare.com/fundamentals/api/get-started/account-owned-tokens/)，只给栖历这一个已有 Worker 授予 [Workers Editor](https://developers.cloudflare.com/workers/authorization/workers/) 权限。无需给整个账号的所有 Worker 授权，也无需 D1 写入或域名路由权限。
+2. 在自己的 GitHub 仓库打开 **Settings → Environments → New environment**，名称填 `qili-production`。在 **Deployment branches and tags** 选择 **Selected branches and tags**，添加一条分支规则，只允许分支 `main`。若没有此选项，先确认[仓库可用的环境保护功能](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments)。
+3. 在这个环境的 **Environment secrets** 中点击 **Add environment secret**，逐项填写下表。原来的 `SECRET_KEY` 和 `SETUP_TOKEN` 留在 Worker 中，无需传给 GitHub。
+
+| 环境密钥 | 填写内容 |
+| --- | --- |
+| `CLOUDFLARE_ACCOUNT_ID` | Cloudflare 账户首页的 Account ID，32 位十六进制字符 |
+| `CLOUDFLARE_API_TOKEN` | 上一步新建的账户 API 令牌 |
+| `QILI_D1_ID` | 在 Cloudflare 的 D1 页面打开原数据库，复制 Database ID，格式为带连字符的 UUID |
+| `QILI_MIGRATIONS_SHA256` | 上一步核实过的迁移摘要 |
+
+### 4. 启用并验证发布
+
+在 GitHub 仓库打开 **Settings → Secrets and variables → Actions → Variables → New repository variable**，新建**仓库变量** `QILI_AUTO_DEPLOY`，值填 `true`。这一步之后，自动发布和手动发布才会生效。
+
+| 如何触发 | 会发生什么 |
+| --- | --- |
+| 手动运行 | 进入 **Actions → Verify and bundle → Run workflow**，选 `main`，勾选 **Publish the verified main build to the existing Worker** 再运行。不勾选时只测试和打包 |
+| 推送到 `main` | `package` 测试和打包成功后自动发布。仅修改 Android 的推送会跳过网页工作流 |
+| 提交拉取请求 | 不会发布 |
+
+首次建议手动运行。确认 **Deploy existing Worker** 任务成功且未被跳过，再到 Cloudflare 的 **Deployments** 核对带有 `GitHub Actions` 和本次提交编号的版本及流量。在原域名登录查看历史日程，完成[部署检查](#部署检查)。若看到「创建个人账号」，停止操作并检查原库绑定。
+
+### 迁移变更与回退
+
+Actions 会核对原库绑定、确认 Worker 上存在 `SECRET_KEY`，并将仓库迁移文件的摘要与环境密钥比对。摘要变化时发布会停止，生产库不会自动执行迁移。先[备份原库](#升级与备份)，核对本机配置和待执行的 SQL，再用有 D1 权限的账号在对应版本的本机目录执行。
+
+```sh
+npx wrangler d1 migrations apply DB --remote --config wrangler.local.jsonc
+npx wrangler d1 migrations list DB --remote --config wrangler.local.jsonc
+```
+
+确认所有变更已在原库生效后，[重新计算摘要](#2-核对迁移并取得摘要)，更新生产环境的 `QILI_MIGRATIONS_SHA256`，手动发布最新 `main`。修改过已经执行的 SQL 文件时，单看待执行列表无法确认改动是否生效。请核实数据库结构，优先用新迁移文件记录变更。
+
+需要暂停发布时，将仓库变量 `QILI_AUTO_DEPLOY` 改为 `false`，检查有无正在发布的任务。需要回退时，确认旧版本兼容当前数据库，在 Worker 的 **Deployments** 中选择已验证版本旁的 **… → Rollback**。[回退 Worker](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/) 不会恢复 D1 数据。修复并核对 `main` 后再重新启用发布。
 
 ## 手动部署
 
@@ -144,7 +208,7 @@ npx wrangler deploy dist/index.js --no-bundle --config wrangler.local.jsonc --se
 
 1. 在 Worker 中进入 **Settings → Domains & Routes → Add → Custom Domain**，输入未被使用的子域名。遇到 DNS 记录冲突时请换一个空闲名称。
 2. 等待 HTTPS 可用，用新域名打开网页，再从「手机同步」复制服务器地址。已在手机上添加旧地址的用户需要同步更新服务器设置。
-3. 为让后续发布沿用该域名，在部署使用的配置文件顶层保留如下字段，并换成自己的域名。按钮部署使用副本中的 `wrangler.jsonc`，手动部署使用 `wrangler.local.jsonc`。与其他顶层字段之间用逗号分隔。
+3. **GitHub Actions 直接发布**时，域名由控制台管理，到这里就配置完成了。按钮部署和手动部署可在配置文件顶层保留如下字段，并换成自己的域名。按钮部署使用副本中的 `wrangler.jsonc`，手动部署使用 `wrangler.local.jsonc`。与其他顶层字段之间用逗号分隔。
 
 ```jsonc
 "routes": [
@@ -191,7 +255,11 @@ npx wrangler d1 export DB --remote --config wrangler.local.jsonc --output ../qil
 
 导出时，终端可能显示能下载整库的临时链接。请勿分享终端截图或日志。同一天再次导出时请换个文件名，避免覆盖之前的备份。
 
-**一键部署或 Fork 后连接 GitHub**
+**GitHub Actions 直接发布**
+
+核对上游变更后再合并到自己的 `main`。保留原站的 Worker 名称、D1 绑定与定时设置。涉及数据库变更时，请按[迁移变更与回退](#迁移变更与回退)操作，然后确认 **Deploy existing Worker** 已成功。
+
+**一键部署或 Fork 后使用 Workers Builds**
 
 Cloudflare 跟踪你自己仓库的生产分支。上游发布更新时，核对差异并把需要的变更合并到自己的副本，保留自己的 Worker 名称、D1 绑定、域名和密钥。代码推送到生产分支后，Workers Builds 会按配置重新构建、迁移和发布。请检查 Deployments 中对应提交的状态。
 

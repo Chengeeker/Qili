@@ -10,6 +10,11 @@ on:
       - 'android/**'
       - '.github/workflows/android.yml'
   workflow_dispatch:
+    inputs:
+      deploy:
+        description: Publish the verified main build to the existing Worker
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -88,3 +93,53 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 14
+
+  deploy:
+    name: Deploy existing Worker
+    needs: package
+    if: >-
+      vars.QILI_AUTO_DEPLOY == 'true' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: qili-production
+    concurrency:
+      group: qili-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: qili-deploy
+          digest-mismatch: error
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Verify the tested bundle and install the locked Wrangler
+        run: |
+          (cd dist && sha256sum --check SHA256SUMS)
+          npm ci --ignore-scripts --no-audit --no-fund
+      - name: Check for newer web changes before publishing
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const repo = context.repo
+            const {data: branch} = await github.rest.repos.getBranch({...repo, branch: 'main'})
+            if (context.sha === branch.commit.sha) return
+            // Android-only pushes do not produce a replacement Worker build.
+            const {data} = await github.rest.repos.compareCommitsWithBasehead({
+              ...repo, basehead: context.sha + '...' + branch.commit.sha
+            })
+            const android = path => path.startsWith('android/') || path === '.github/workflows/android.yml'
+            if (data.status !== 'ahead' || !data.files || data.files.length >= 300 ||
+                data.files.some(f => !android(f.filename) || (f.previous_filename && !android(f.previous_filename)))) {
+              core.setFailed('A newer revision may affect the Worker. Deploy the latest main build.')
+            }
+      - name: Publish the verified bundle to Cloudflare
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          QILI_D1_ID: ${{ secrets.QILI_D1_ID }}
+          QILI_MIGRATIONS_SHA256: ${{ secrets.QILI_MIGRATIONS_SHA256 }}
+          WRANGLER_SEND_METRICS: "false"
+        run: node scripts/deploy-existing.mjs --actions

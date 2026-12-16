@@ -11,7 +11,7 @@
 
 [**下载 Android 正式版**](https://github.com/Chengeeker/Qili/releases/latest) · Android 8.0 及以上，arm64-v8a。已有栖历站点的用户可以直接安装，登录自己的服务器。
 
-[一键部署](#一键部署) · [手动部署](docs/deploy.md#手动部署) · [Android 客户端](docs/android.md) · [导入与订阅](#导入与订阅) · [手机同步](#手机同步) · [升级与备份](docs/deploy.md#升级与备份) · [常见问题](docs/deploy.md#常见问题)
+[一键部署](#一键部署) · [手动部署](docs/deploy.md#手动部署) · [Actions 自动部署](docs/deploy.md#用-github-actions-更新已有站点) · [Android 客户端](docs/android.md) · [导入与订阅](#导入与订阅) · [手机同步](#手机同步) · [升级与备份](docs/deploy.md#升级与备份) · [常见问题](docs/deploy.md#常见问题)
 
 ![栖历浅色月视图，右侧显示选中日期的日程](docs/desktop.webp)
 
@@ -26,7 +26,10 @@
 两种方式都会连接你自己的仓库。上游更新不会自动发布到你的站点，后续请按[升级与备份](docs/deploy.md#升级与备份)操作。
 
 > [!IMPORTANT]
-> 已经在使用栖历？请先[备份原站点](docs/deploy.md#升级与备份)。如果只是想让现有 Worker 随 GitHub 更新，请按[已有站点连接 GitHub](docs/deploy.md#已有站点连接-github)操作，保留原数据库和域名。重复点击部署按钮会进入新项目的创建流程。
+> **已经在使用栖历？** 请先[备份原站点](docs/deploy.md#升级与备份)。一键部署会创建新项目。更新现有 Worker 时，下面两种自动发布方式选一种即可。
+>
+> - [GitHub Actions 直接发布](docs/deploy.md#用-github-actions-更新已有站点)默认关闭。启用后，向自己的 `main` 推送更新，测试通过后由 Wrangler 发布到原站点，无需 Workers Builds。只改 Android 时跳过网页构建。
+> - [Cloudflare Workers Builds](docs/deploy.md#已有站点连接-github) 在 Cloudflare 控制台连接自己的仓库，由 Cloudflare 构建和发布。
 
 ### 1. 准备两串密钥
 
