@@ -31,6 +31,25 @@
 
 如果列表里找不到副本，请检查 GitHub 的 **Cloudflare Workers & Pages** 应用是否获准访问该仓库。之后可按需[跳过仅修改 Android 的构建](#跳过仅修改-android-的构建)。
 
+### 已有站点连接 GitHub
+
+已有 Worker 和 D1，且真实配置只保存在本机时，请先[备份数据和配置](#升级与备份)。无需重新创建站点、替换运行时密钥或点击一键部署按钮。
+
+如果仓库仍使用栖历的全零数据库占位符，可以在现有 Worker 的 **Settings → Build** 连接自己的仓库，选择生产分支 `main`，关闭预览构建。根目录为 `/`，构建命令为 `npm run build`，部署命令为 **`npm run deploy:existing`**。确认仓库中的 Worker 名称、D1 名称和定时任务与现有站点一致。按需设置以下**构建变量**。
+
+| 变量 | 填写内容 |
+| --- | --- |
+| `QILI_D1_ID` | 必填。现有 `DB` 绑定的 D1 数据库 UUID |
+| `QILI_DOMAIN` 和 `QILI_ZONE` | 已有单个自定义域名时一起填写，如 `calendar.example.com` 和 `example.com`。仅用 workers.dev 时都留空 |
+
+部署命令从模板生成临时文件 `wrangler.local.build.jsonc`，保留公开模板。若已有多条路由、其他绑定或不同的配置，请先逐项核对并保留原来的发布流程。不要把 `SECRET_KEY` 或 `SETUP_TOKEN` 复制到构建变量中。
+
+默认每次发布前执行 D1 迁移，构建令牌需有对应权限。已经逐项确认当前提交的迁移在目标数据库全部执行完毕时，可将下方命令的输出填入构建变量 `QILI_MIGRATIONS_SHA256`。仅当迁移文件名和内容全部匹配时才跳过迁移。数据库切换时必须重新核对，禁止直接沿用旧值。迁移文件变化后会重新执行迁移，失败时停止发布。
+
+```sh
+node --input-type=module -e "import {migrationDigest} from './scripts/deploy-existing.mjs'; console.log(migrationDigest())"
+```
+
 ### 跳过仅修改 Android 的构建
 
 栖历的 Android 工程在 `android/`，由 GitHub Actions 的 **Android** 工作流编译。网页工作流 **Verify and bundle** 会跳过只修改 `android/` 或 `.github/workflows/android.yml` 的推送和拉取请求。包含网页或服务端改动时仍会运行。两个工作流都不向正式站点部署。

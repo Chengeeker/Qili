@@ -39,6 +39,13 @@ jobs:
           WRANGLER_SEND_METRICS: "false"
       - name: Exercise bundled Worker with isolated D1
         run: node test/bundle.mjs
+      - name: Check existing Worker deployment without production access
+        env:
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          if grep -q '00000000-0000-0000-0000-000000000000' wrangler.jsonc; then
+            QILI_D1_ID=12345678-1234-4567-8123-123456789abc QILI_DOMAIN=calendar.example.com QILI_ZONE=example.com npm run deploy:existing -- --dry-run
+          fi
       - name: Record artifact checksums
         run: |
           cd dist
@@ -73,6 +80,7 @@ jobs:
             public/*.svg
             public/*.webp
             scripts/init.mjs
+            scripts/deploy-existing.mjs
             src/*.js
             test/*.js
             test/*.mjs
