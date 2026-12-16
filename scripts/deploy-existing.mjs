@@ -5,8 +5,16 @@ import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const placeholder = '00000000-0000-0000-0000-000000000000'
+export const placeholder = '00000000-0000-0000-0000-000000000000'
 const hostname = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/
+
+// New installations use a matching Worker and D1 name. Keep the template's
+// own names for sites installed before this convention was introduced.
+export function installationNames(name) {
+  if (typeof name !== 'string' || !/^[a-z](?:[a-z0-9-]{0,56}[a-z0-9])?$/.test(name))
+    throw new Error('Worker 名称限 1～58 位小写字母、数字和连字符，须以字母开头，不能以连字符结尾')
+  return {name, databaseName:name + '-data'}
+}
 
 export function existingConfig(template, env) {
   const config = structuredClone(template)
@@ -17,6 +25,11 @@ export function existingConfig(template, env) {
   if (db.database_id !== placeholder && db.database_id !== id)
     throw new Error('仓库中的 DB 已指向其他数据库，已停止发布')
   db.database_id = id
+  if (env.QILI_WORKER_NAME) {
+    const names = installationNames(env.QILI_WORKER_NAME)
+    config.name = names.name
+    db.database_name = names.databaseName
+  }
   const domain = env.QILI_DOMAIN?.trim().toLowerCase()
   const zone = env.QILI_ZONE?.trim().toLowerCase()
   if (domain || zone) {

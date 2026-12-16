@@ -18,6 +18,10 @@ test('existing Worker keeps the template untouched and only injects the selected
   assert.deepEqual(config.routes,[{pattern:env.QILI_DOMAIN,zone_name:env.QILI_ZONE,custom_domain:true}])
   assert.ok(!JSON.stringify(config).includes('never-copy'))
   assert.equal(existingConfig(template,{QILI_D1_ID:env.QILI_D1_ID}).routes,undefined)
+  const custom = existingConfig(template,{...env,QILI_WORKER_NAME:'my-qili'})
+  assert.equal(custom.name,'my-qili')
+  assert.equal(custom.d1_databases[0].database_name,'my-qili-data')
+  assert.throws(() => existingConfig(template,{...env,QILI_WORKER_NAME:'../qili'}))
 })
 
 test('missing, conflicting and malformed production settings stop the deployment', () => {

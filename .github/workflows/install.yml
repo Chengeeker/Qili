@@ -1,0 +1,83 @@
+name: 一键安装栖历
+
+on:
+  workflow_dispatch:
+    inputs:
+      worker_name:
+        description: '新站名称（默认 qili，将同时新建同名加 -data 的 D1）'
+        type: string
+        default: qili
+        required: true
+      new_subdomain:
+        description: '仅首次开通 workers.dev 时填入想注册的账号子域名前缀，已开通请留空'
+        type: string
+        required: false
+      check_only:
+        description: '只演练安装，不访问 Cloudflare，无需密钥'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Protect existing sites
+        env:
+          AUTO_DEPLOY: ${{ vars.QILI_AUTO_DEPLOY }}
+          CHECK_ONLY: ${{ inputs.check_only }}
+        run: |
+          if [[ "$GITHUB_REF" != refs/heads/main ]]; then
+            echo "::error::请在自己仓库的 main 分支运行安装。"
+            exit 1
+          fi
+          if [[ "$CHECK_ONLY" != true && "${AUTO_DEPLOY,,}" == true ]]; then
+            echo "::error::该仓库已启用自动更新。已有站点请使用 Verify and bundle，新站请使用单独的仓库。"
+            exit 1
+          fi
+
+  verify:
+    needs: guard
+    uses: ./.github/workflows/ci.yml
+
+  install:
+    needs: verify
+    if: ${{ !inputs.check_only && github.ref == 'refs/heads/main' && vars.QILI_AUTO_DEPLOY != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    environment: qili-install
+    concurrency:
+      group: qili-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: qili-deploy
+          digest-mismatch: error
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: 校验本次构建包并准备 Wrangler
+        run: |
+          (cd dist && sha256sum --check SHA256SUMS)
+          npm ci --ignore-scripts --no-audit --no-fund
+      - name: 确认当前版本仍是 main 的最新提交
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const {data} = await github.rest.repos.getBranch({...context.repo, branch:'main'})
+            if (data.commit.sha !== context.sha) core.setFailed('请重新运行最新 main 上的一键安装。')
+      - name: 新建 Worker 和 D1，初始化数据表并发布
+        env:
+          WRANGLER_SEND_METRICS: "false"
+          QILI_WORKER_NAME: ${{ inputs.worker_name }}
+          QILI_NEW_SUBDOMAIN: ${{ inputs.new_subdomain }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          QILI_INSTALL_TOKEN: ${{ secrets.QILI_INSTALL_TOKEN }}
+          QILI_SETUP_TOKEN: ${{ secrets.QILI_SETUP_TOKEN }}
+          QILI_SECRET_KEY: ${{ secrets.QILI_SECRET_KEY }}
+        run: node scripts/install.mjs

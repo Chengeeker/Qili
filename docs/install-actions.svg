@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="212" height="32" viewBox="0 0 212 32" role="img" aria-label="GitHub Actions 一键安装">
+  <rect width="212" height="32" rx="6" fill="#1967cf"/>
+  <g fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="14" cy="11" r="4.6"/>
+    <path d="m12 11 1.5 1.5 2.7-3M14 16v3a3 3 0 0 0 3 3h5"/>
+    <circle cx="25.5" cy="22" r="3.5"/>
+  </g>
+  <text x="38" y="21" font-family="system-ui, sans-serif" font-size="14" font-weight="600" fill="#fff">GitHub Actions 一键安装</text>
+</svg>

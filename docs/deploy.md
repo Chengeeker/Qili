@@ -1,8 +1,53 @@
 # 栖历部署与维护
 
-[返回项目首页](../README.md) · [手动部署](#手动部署) · [Actions 自动部署](#用-github-actions-更新已有站点) · [自定义域名](#自定义域名) · [部署检查](#部署检查) · [升级与备份](#升级与备份) · [常见问题](#常见问题)
+[返回项目首页](../README.md) · [Actions 一键安装](#用-github-actions-一键安装) · [Cloudflare 部署按钮](#一键部署的配置) · [手动部署](#手动部署) · [Actions 自动更新](#用-github-actions-更新已有站点) · [自定义域名](#自定义域名) · [部署检查](#部署检查) · [升级与备份](#升级与备份) · [常见问题](#常见问题)
 
-初次使用建议从首页的[一键部署](../README.md#一键部署)开始，无需提前 Fork。如果从 Workers 控制台手动连接 GitHub，请[先 Fork 再连接 GitHub](#先-fork-再连接-github)。已有 Worker 和日历数据时，请先看[升级与备份](#升级与备份)。想让 GitHub 编译后直接更新原站点，可以[启用 Actions 自动部署](#用-github-actions-更新已有站点)。
+第一次安装只需选一种方式。能使用 Workers Builds 时，直接点击首页的 [Cloudflare 部署按钮](../README.md#一键部署)，无需提前 Fork。想让 GitHub 完成构建和发布时，按下方步骤操作。已经有栖历站点和日历数据？请直接看[升级与备份](#升级与备份)或[启用 Actions 自动更新](#用-github-actions-更新已有站点)。
+
+## 用 GitHub Actions 一键安装
+
+适合尚未部署栖历、无法使用 Workers Builds 的用户。全程只用浏览器。完成授权后，运行一次工作流即可创建 D1、建表、配置密钥并发布到自己的 Cloudflare 账号。无需在电脑上安装工具、手动建库或连接 Workers Builds。
+
+### 第一步 准备自己的仓库
+
+1. [Fork 栖历](https://github.com/Chengeeker/Qili/fork)，选择自己的账号并点击 **Create fork**。进入自己的副本，打开 **Actions**，如有提示，确认启用工作流。
+2. 在副本的 **Settings → Environments → New environment** 创建 `qili-install`。在 **Deployment branches and tags** 选 **Selected branches and tags**，只添加一条 **Branch** 规则 `main`。
+3. 确认只有你信任的人能修改安装分支和工作流。找不到环境或分支限制时，请检查 [GitHub 方案支持范围](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments)。个人免费账号可使用公开 Fork。使用独立私有副本时需确认方案支持环境机密与分支限制。
+
+### 第二步 添加三个环境机密
+
+在 [Cloudflare 控制台](https://dash.cloudflare.com/) 选择安装目标账号，打开 **Manage account → Settings → Account API tokens → Create token → Start from scratch**。按[账户令牌说明](https://developers.cloudflare.com/fundamentals/api/get-started/account-owned-tokens/)创建一个短期安装令牌。权限范围选 **Entire Account**，只授予 [Workers 产品级 Admin](https://developers.cloudflare.com/workers/authorization/workers/) 和 [D1 Write](https://developers.cloudflare.com/api/d1/methods/create/)。创建新 Worker 需要产品级权限，单个已有 Worker 的 Editor 权限不够。无需授予 DNS 或 Workers Builds 权限。
+
+回到 GitHub 副本的 **Settings → Environments → qili-install**，在 **Environment secrets** 点 **Add environment secret**，逐项填写。机密只放在这里，勿写进仓库、普通变量或运行表单。
+
+| 名称 | 值 |
+| --- | --- |
+| `CLOUDFLARE_ACCOUNT_ID` | 在 Cloudflare 账号首页搜索 [Copy account ID](https://developers.cloudflare.com/fundamentals/account/find-account-and-zone-ids/#copy-your-account-id)，复制 32 位账号 ID |
+| `QILI_INSTALL_TOKEN` | 刚刚创建的短期 Cloudflare 令牌，仅供本次安装 |
+| `QILI_SETUP_TOKEN` | 用密码管理器独立生成至少 32 位随机英文字母和数字，**自己保存一份**，稍后用它创建日历账号。请勿复用 Cloudflare 凭据或网页登录密码 |
+
+**以后可能要迁移到新 Worker？** 安装前请另生成至少 32 个随机字符，建议 64 位英文字母和数字，单独备份，并在同一环境添加第四项机密 `QILI_SECRET_KEY`。完整恢复账号和订阅时会用到它。省略这一项会自动生成长期密钥 `SECRET_KEY`，日常升级会保留它，但之后无法查看原值。
+
+### 第三步 运行安装
+
+在自己的副本打开 **Actions → 一键安装栖历 → Run workflow**，选择 `main`。已有可用的 [workers.dev 子域名](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/) 且名称空闲时，保留默认值即可。点击 **Run workflow** 开始安装。
+
+| 选项 | 怎么填 |
+| --- | --- |
+| `worker_name` | 默认 `qili`，自动创建 `qili-data` 数据库。若改成 `my-qili`，数据库名就会是 `my-qili-data`。两者都必须未被占用。Worker 名最多 58 位，以小写字母开头，只含小写字母、数字和连字符，末尾不能是连字符 |
+| `new_subdomain` | 仅当账号尚未开通 `workers.dev` 时填写一个 3～63 位的可用前缀，例如 `my-calendar`。不带协议、点号或 `.workers.dev`。不会更改已有子域名 |
+| `check_only` | 正式安装保持不勾选。只想演练时勾选，工作流不会访问 Cloudflare，也不会创建站点 |
+
+> [!IMPORTANT]
+> 安装令牌能管理该账号的其他 Worker 和 D1。**无论成功还是失败，运行结束后都请立即回到 Cloudflare 撤销安装令牌**，再从 GitHub 的 `qili-install` 移除 `QILI_INSTALL_TOKEN`。重试时使用新令牌。
+
+### 第四步 打开日历
+
+1. 安装成功后，在 Cloudflare 的 **Workers & Pages** 点开刚创建的 Worker，从 **Domains & Routes** 打开 HTTPS 地址。需要自己的域名时可[另行绑定](#自定义域名)。工作流不会在日志或摘要中公布站点网址或数据库 ID，也不会将密钥写入摘要或制品。
+2. 在「创建个人账号」页面，把第二步保存的 **`QILI_SETUP_TOKEN`** 填进「初始化密钥」，设置用户名和网页登录密码。完成[部署检查](#部署检查)后即可使用。
+3. 自动更新默认关闭。需要自动更新时，保留本次运行 **Summary** 中的迁移摘要，在 Cloudflare **D1** 打开新数据库复制 **Database ID**。然后按[设置生产环境和密钥](#3-设置生产环境和密钥)为这个 Worker 新建单站点 Editor 令牌并启用更新。安装后迁移文件未变时，全程无需运行本地命令。
+
+**安装失败怎么办？** 工作流不会删除已创建的资源，也不会接管同名 Worker 或数据库。先查看失败步骤，并在 Cloudflare 核对资源。确认是全新安装且原名称已占用时，换一个空闲的 `worker_name`。已开启 `QILI_AUTO_DEPLOY=true` 的仓库会拒绝安装新站，更新原站请使用[已有站点流程](#用-github-actions-更新已有站点)。
 
 ## 一键部署的配置
 
@@ -87,10 +132,12 @@ node --input-type=module -e "import {migrationDigest} from './scripts/deploy-exi
 ### 1. 核对原站点
 
 1. [备份数据和配置](#升级与备份)，记下当前部署版本。在 Cloudflare 打开原 Worker 的 **Settings → Build**。如果已连接 Git，先停用生产分支自动构建，避免一次推送发布两遍。
-2. 在自己的仓库启用 **Actions**。还没有仓库可先 [Fork 栖历](https://github.com/Chengeeker/Qili/fork)。确认 `main` 中的 `wrangler.jsonc` 使用原 Worker 名称、D1 名称和绑定名 `DB`。其中 `database_id` 可保留全零占位符，已有实际值时必须和原库一致。
+2. 在自己的仓库启用 **Actions**。还没有仓库可先 [Fork 栖历](https://github.com/Chengeeker/Qili/fork)。确认 `main` 中的 `wrangler.jsonc` 使用原 Worker 名称、D1 名称和绑定名 `DB`。其中 `database_id` 可保留全零占位符，已有实际值时必须和原库一致。通过 Actions 一键安装且自定义了名称时，可在[生产环境](#3-设置生产环境和密钥)指定 Worker 名称，免改仓库文件。
 3. 在 Cloudflare 的 **Domains & Routes** 管理已有域名，仓库配置中不要写 `route` 或 `routes`。核对 `workers_dev` 和 `triggers.crons` 与原站一致，发布时会应用仓库配置。默认 `17 * * * *` 每小时第 17 分钟检查 Google 订阅。
 
 ### 2. 核对迁移并取得摘要
+
+**刚用 Actions 一键安装？** 若仍使用本次安装的数据库，且仓库的 `migrations/` 没有变化，直接复制成功运行 **Summary** 中的迁移摘要，[跳到第 3 步](#3-设置生产环境和密钥)。其他站点按以下步骤核对。
 
 下载自己仓库的 `main`，在含有 `package.json` 的目录中打开终端，准备 [Node.js 24](https://nodejs.org/)。使用原站点的 `wrangler.local.jsonc`。如果没有这个文件，在本机复制一份 `wrangler.jsonc` 并命名为 `wrangler.local.jsonc`，把副本中 `DB` 的 `database_id` 换成原库的 UUID。保留这份本机配置，勿提交到仓库。
 
@@ -119,6 +166,8 @@ node --input-type=module -e "import {migrationDigest} from './scripts/deploy-exi
 | `QILI_D1_ID` | 在 Cloudflare 的 D1 页面打开原数据库，复制 Database ID，格式为带连字符的 UUID |
 | `QILI_MIGRATIONS_SHA256` | 上一步核实过的迁移摘要 |
 
+一键安装时若把 `worker_name` 改成了 `my-qili`，还需在 `qili-production` 的 **Environment variables → Add environment variable** 中添加 `QILI_WORKER_NAME`，值填 `my-qili`。工作流会配对 `my-qili-data`，仍需填写上表的数据库 ID。使用默认名称可跳过。
+
 ### 4. 启用并验证发布
 
 在 GitHub 仓库打开 **Settings → Secrets and variables → Actions → Variables → New repository variable**，新建**仓库变量** `QILI_AUTO_DEPLOY`，值填 `true`。这一步之后，自动发布和手动发布才会生效。
@@ -146,7 +195,7 @@ npx wrangler d1 migrations list DB --remote --config wrangler.local.jsonc
 
 ## 手动部署
 
-适用于无法使用部署按钮、希望自行管理 D1，或希望用 GitHub Actions 编译再手动发布的用户。以下步骤用于**全新安装**。电脑上准备 [Node.js 24](https://nodejs.org/) 和 npm。无需另外安装全局 Wrangler。
+适用于希望自行管理 D1，或希望用 GitHub Actions 编译再手动发布的用户。只想用浏览器完成安装时，请看 [Actions 一键安装](#用-github-actions-一键安装)。以下步骤用于**全新安装**。电脑上准备 [Node.js 24](https://nodejs.org/) 和 npm。无需另外安装全局 Wrangler。
 
 ### 1. 下载完整部署包
 
@@ -259,7 +308,7 @@ npx wrangler d1 export DB --remote --config wrangler.local.jsonc --output ../qil
 
 核对上游变更后再合并到自己的 `main`。保留原站的 Worker 名称、D1 绑定与定时设置。涉及数据库变更时，请按[迁移变更与回退](#迁移变更与回退)操作，然后确认 **Deploy existing Worker** 已成功。
 
-**一键部署或 Fork 后使用 Workers Builds**
+**Cloudflare 部署按钮或 Fork 后使用 Workers Builds**
 
 Cloudflare 跟踪你自己仓库的生产分支。上游发布更新时，核对差异并把需要的变更合并到自己的副本，保留自己的 Worker 名称、D1 绑定、域名和密钥。代码推送到生产分支后，Workers Builds 会按配置重新构建、迁移和发布。请检查 Deployments 中对应提交的状态。
 
@@ -279,7 +328,8 @@ npx wrangler deploy dist/index.js --no-bundle --config wrangler.local.jsonc
 
 | 现象 | 优先检查 |
 | --- | --- |
-| 找不到初始化密钥 | 按钮用户使用自己填写的 `SETUP_TOKEN`。手动部署查看 `.local/setup.txt`。仅在尚未建号且原值遗失时，重新设置该项运行时 Secret |
+| 找不到初始化密钥 | Actions 一键安装使用自己保存的 `QILI_SETUP_TOKEN`，Cloudflare 部署按钮使用自己填写的 `SETUP_TOKEN`。手动部署查看 `.local/setup.txt`。仅在尚未建号且原值遗失时，重设 Worker 运行时密钥 `SETUP_TOKEN` |
+| 找不到「一键安装栖历」或 Run workflow | 确认已进入自己的副本并启用 Actions，默认分支已包含安装工作流，且你有仓库写入权限。[GitHub 手动运行说明](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow) |
 | 「无法获取登录参数」 | 核对 `SECRET_KEY` 的拼写、长度和生效版本。已有账号请恢复原值，更换它会影响登录、手机授权及订阅解密 |
 | 无法打开日历、提示 `no such table` | 检查 `DB` 绑定、数据库 ID 和迁移日志。按钮部署确认 Deploy command 为 `npm run deploy`，手动部署重跑建表命令。无需清空数据库 |
 | 构建报 `dist/index.js` 不存在 | 检查 Build command 为 `npm run build`。手动部署确认下载了 `qili-deploy` 并且已进入正确目录 |

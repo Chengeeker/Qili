@@ -2,12 +2,12 @@
 
 把 Google 日历带进手机自带的日历。栖历是一个部署在 Cloudflare 上的个人 CalDAV 服务，带中文网页日历。你可以继续用 Google 安排日程，也可以把旧日程搬到自己的账号，在网页和手机上一起管理。
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Chengeeker/Qili)
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Chengeeker/Qili) [![GitHub Actions 一键安装](docs/install-actions.svg)](#github-actions-一键安装)
 
 > [!TIP]
-> **在 Cloudflare 控制台手动连接 GitHub？** 请先 [Fork 栖历到自己的 GitHub 账号](https://github.com/Chengeeker/Qili/fork)，再选择 `你的用户名/Qili`，不要直接选择上游仓库 `Chengeeker/Qili`。[查看配置步骤](docs/deploy.md#先-fork-再连接-github)
+> **Workers Builds 不可用？** 选择右侧的 [GitHub Actions 一键安装](#github-actions-一键安装)。第一次安装也能直接用浏览器完成，GitHub 会创建数据库、建表并发布到你的 Cloudflare 账号。
 >
-> **点击上方一键部署按钮？** Cloudflare 会自动在你的 GitHub 账号下创建副本，无需提前 Fork。
+> 左侧的 Cloudflare 按钮会自动复制仓库。用 GitHub Actions 或[手动连接 GitHub](docs/deploy.md#先-fork-再连接-github) 时，请先 Fork 到自己的账号。
 
 [**下载 Android 正式版**](https://github.com/Chengeeker/Qili/releases/latest) · Android 8.0 及以上，arm64-v8a。已有栖历站点的用户可以直接安装，登录自己的服务器。
 
@@ -21,9 +21,7 @@
 
 ## 一键部署
 
-第一次部署只需浏览器、Cloudflare 账号和 GitHub 账号。下面以一键部署为例，Cloudflare 会自动创建仓库副本、绑定数据库、构建网页服务并运行建表脚本。已经 Fork 并准备使用自己的仓库？请直接按[手动连接 GitHub 的步骤](docs/deploy.md#先-fork-再连接-github)操作。
-
-两种方式都会连接你自己的仓库。上游更新不会自动发布到你的站点，后续请按[升级与备份](docs/deploy.md#升级与备份)操作。
+新站可选 [GitHub Actions](#github-actions-一键安装) 或 [Cloudflare 部署按钮](#cloudflare-部署按钮)，只用其中一种即可。两种方式都会创建独立的日历和 D1 数据库。上游更新不会自动发布到你的副本。
 
 > [!IMPORTANT]
 > **已经在使用栖历？** 请先[备份原站点](docs/deploy.md#升级与备份)。一键部署会创建新项目。更新现有 Worker 时，下面两种自动发布方式选一种即可。
@@ -31,7 +29,22 @@
 > - [GitHub Actions 直接发布](docs/deploy.md#用-github-actions-更新已有站点)默认关闭。启用后，向自己的 `main` 推送更新，测试通过后由 Wrangler 发布到原站点，无需 Workers Builds。只改 Android 时跳过网页构建。
 > - [Cloudflare Workers Builds](docs/deploy.md#已有站点连接-github) 在 Cloudflare 控制台连接自己的仓库，由 Cloudflare 构建和发布。
 
-### 1. 准备两串密钥
+### GitHub Actions 一键安装
+
+无需在本机安装工具，也不用先创建 Worker、D1 或连接 Workers Builds。[查看分步教程和令牌权限](docs/deploy.md#用-github-actions-一键安装)
+
+1. **[Fork 栖历](https://github.com/Chengeeker/Qili/fork)**，进入自己的副本并启用 **Actions**。在 **Settings → Environments** 新建 `qili-install`，限制只有 `main` 分支能使用。
+2. **[添加三个环境机密](docs/deploy.md#第二步-添加三个环境机密)**。将账号 ID 填入 `CLOUDFLARE_ACCOUNT_ID`，短期安装令牌填入 `QILI_INSTALL_TOKEN`，另生成并保存一串 32 位随机字母数字作为 `QILI_SETUP_TOKEN`。恢复时需要自备长期密钥的用户请同时配置 `QILI_SECRET_KEY`。
+3. **运行一次**。打开自己仓库的 **Actions → 一键安装栖历 → Run workflow**，选择 `main`。默认创建 `qili` 和 `qili-data`。尚未开通 `workers.dev` 时，填写想注册的子域名前缀。想先试跑可勾选「只演练安装」，无需凭据。
+4. **首次登录**。运行结束后立即撤销临时安装令牌。安装成功后在 Cloudflare 的 **Workers & Pages** 打开新站，用保存的 `QILI_SETUP_TOKEN` [创建账号](#3-创建个人账号)。
+
+安装不会覆盖同名站点。后续可用[单个 Worker 的权限开启自动更新](docs/deploy.md#用-github-actions-更新已有站点)，无需重复安装。
+
+### Cloudflare 部署按钮
+
+适合可使用 Workers Builds 的账号。点击按钮即可复制仓库，不用提前 Fork。
+
+#### 1. 准备两串密钥
 
 用密码管理器分别生成两串随机字母和数字，**先保存，再填写**。这两串值由你自己设置，和网页登录密码分开保管。
 
@@ -40,18 +53,18 @@
 | `SECRET_KEY` | 64 个随机字符 | 服务长期使用，保护登录和订阅地址。升级、恢复时保留原值 |
 | `SETUP_TOKEN` | 另生成 32 个随机字符 | 第一次打开网页时，填进「初始化密钥」一栏 |
 
-### 2. 在 Cloudflare 创建服务
+#### 2. 在 Cloudflare 创建服务
 
 1. 打开 **[Deploy to Cloudflare](https://deploy.workers.cloudflare.com/?url=https://github.com/Chengeeker/Qili)**，登录 Cloudflare，按提示连接 GitHub，选择你要使用的账号和新仓库名。
 2. 为 Worker 和 D1 选择未被占用的名称。可使用默认的 `qili` 和 `qili-data`，保留数据库绑定名 `DB`。
 3. 在 **Worker Secrets** 中填入上面两串值。展开构建设置，核对构建命令为 `npm run build`，部署命令为 `npm run deploy`。点击 **Deploy**。
 4. 构建成功后，在 **Workers & Pages → 你的 Worker → Settings → Domains & Routes** 打开自己的 HTTPS 地址。可以直接用 `workers.dev`，也可以[绑定自定义域名](docs/deploy.md#自定义域名)。
 
-如果没看到密钥输入框，按[配置运行时密钥](docs/deploy.md#配置运行时密钥)补齐后再建号。无需把密钥写进 GitHub 仓库。按钮无法使用时，可[下载完整部署包手动安装](docs/deploy.md#手动部署)。
+如果没看到密钥输入框，按[配置运行时密钥](docs/deploy.md#配置运行时密钥)补齐后再建号。无需把密钥写进 GitHub 仓库。按钮无法使用时，可选 [GitHub Actions 一键安装](#github-actions-一键安装)或[下载完整部署包手动安装](docs/deploy.md#手动部署)。
 
 ### 3. 创建个人账号
 
-打开刚部署的 HTTPS 地址，在「创建个人账号」页面的「初始化密钥」栏粘贴 **`SETUP_TOKEN`**。设置用户名和网页密码，点击「创建账号并登录」。[查看界面示例](docs/setup.webp)
+打开刚部署的 HTTPS 地址，在「创建个人账号」页面的「初始化密钥」栏粘贴保存的 **`SETUP_TOKEN`**（Actions 安装时填入的 **`QILI_SETUP_TOKEN`**）。设置用户名和网页密码，点击「创建账号并登录」。[查看界面示例](docs/setup.webp)
 
 用户名支持中文，长度为 1～40 个字符，区分大小写。请避开英文冒号、正斜杠和反斜杠，也不能单独使用 `.` 或 `..`。网页密码为 8～32 个字符。
 

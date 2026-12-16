@@ -1,5 +1,6 @@
 name: Verify and bundle
 on:
+  workflow_call:
   push:
     branches: [main]
     paths-ignore:
@@ -44,6 +45,10 @@ jobs:
           WRANGLER_SEND_METRICS: "false"
       - name: Exercise bundled Worker with isolated D1
         run: node test/bundle.mjs
+      - name: Rehearse first installation with local D1 and dry-run upload
+        run: node test/install-bundle.mjs
+        env:
+          WRANGLER_SEND_METRICS: "false"
       - name: Check existing Worker deployment without production access
         env:
           WRANGLER_SEND_METRICS: "false"
@@ -74,6 +79,7 @@ jobs:
             docs/*.md
             docs/*.webp
             docs/*.png
+            docs/*.svg
             dist/index.js
             dist/SHA256SUMS
             migrations/*.sql
@@ -85,6 +91,7 @@ jobs:
             public/*.svg
             public/*.webp
             scripts/init.mjs
+            scripts/install.mjs
             scripts/deploy-existing.mjs
             src/*.js
             test/*.js
@@ -141,5 +148,6 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           QILI_D1_ID: ${{ secrets.QILI_D1_ID }}
           QILI_MIGRATIONS_SHA256: ${{ secrets.QILI_MIGRATIONS_SHA256 }}
+          QILI_WORKER_NAME: ${{ vars.QILI_WORKER_NAME }}
           WRANGLER_SEND_METRICS: "false"
         run: node scripts/deploy-existing.mjs --actions
