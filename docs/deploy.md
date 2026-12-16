@@ -50,6 +50,8 @@
 node --input-type=module -e "import {migrationDigest} from './scripts/deploy-existing.mjs'; console.log(migrationDigest())"
 ```
 
+连接后，如果控制台提示推送提交以开始第一次构建，请先[设置构建监视路径](#跳过仅修改-android-的构建)，再向生产分支推送一次会触发构建的改动。在「部署」页核对提交和流量分配，最后用原域名打开日历，确认历史日程仍可查看。如果出现「创建个人账号」，请先检查 D1 绑定，切勿重新建号。
+
 ### 跳过仅修改 Android 的构建
 
 栖历的 Android 工程在 `android/`，由 GitHub Actions 的 **Android** 工作流编译。网页工作流 **Verify and bundle** 会跳过只修改 `android/` 或 `.github/workflows/android.yml` 的推送和拉取请求。包含网页或服务端改动时仍会运行。两个工作流都不向正式站点部署。
