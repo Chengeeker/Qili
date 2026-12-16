@@ -51,7 +51,7 @@ class DavClientTest {
     @Test fun webLoginUsesBrowserProofAndOnlyKeepsDeviceKey() {
         val steps = mutableListOf<String>()
         val session = "__Host-qili=" + "b".repeat(64)
-        val password = "日历!🌅密钥"
+        val password = "  日历!🌅密钥  "
         val client = http { req ->
             val path = req.url.encodedPath
             steps.add(path)
@@ -66,7 +66,7 @@ class DavClientTest {
                     val json = JSONObject(req.payload())
                     assertEquals(user, json.getString("username"))
                     // Produced by the web client's public/password.js stretch() with these inputs.
-                    assertEquals("a5a7857d3cfded8fbdb1091be943d884f31ca28974cd86fd721f222d037cc447",
+                    assertEquals("fd7c7310f8a4db3a33ba5b5deeae8a9276258ce54f72ca264b17d406947dcec9",
                         json.getString("password"))
                     req.reply(200, "{}", "Set-Cookie" to "$session; Path=/; HttpOnly; Secure; SameSite=Strict")
                 }
@@ -82,7 +82,7 @@ class DavClientTest {
                 else -> error("Unexpected endpoint")
             }
         }
-        assertEquals(account, DavClient.authorize(" calendar.example/ ", " $user ", password, false, client))
+        assertEquals(account, DavClient.authorize(" calendar.example/ ", " $user ", password, client))
         assertEquals(listOf("/api/salt", "/api/login", "/api/devices", "/api/logout"), steps)
     }
 
@@ -95,9 +95,60 @@ class DavClientTest {
             assertNull(req.header("Cookie"))
             req.reply(207, multi(row(base, token)))
         }
-        assertEquals(account, DavClient.authorize(site, user, key, true, client))
+        assertEquals(account, DavClient.authorize(site, user, key, client))
+        val current = http {
+            assertEquals("PROPFIND", it.method)
+            it.reply(207, multi(row(base, token)), "X-Qili-Auth" to "device")
+        }
+        assertEquals(account, DavClient.authorize(site, user, key, current))
         assertThrows(SyncFailure::class.java) {
-            DavClient.authorize(site, user, key, true, http { it.reply(207, multi("")) })
+            DavClient.authorize(site, user, key, http { it.reply(207, multi("")) })
+        }
+    }
+
+    @Test fun hexWebPasswordAlwaysGetsItsOwnDeviceCredential() {
+        val input = "b".repeat(32)
+        val session = "__Host-qili=" + "d".repeat(64)
+        for (davStatus in listOf(207, 401)) {
+            val steps = mutableListOf<String>()
+            val client = http { req ->
+                val path = req.url.encodedPath
+                steps.add(path)
+                if (path != base) assertNull(req.header("Authorization"))
+                when (path) {
+                    base -> {
+                        assertEquals("PROPFIND", req.method)
+                        assertEquals(Credentials.basic(user, input, Charsets.UTF_8), req.header("Authorization"))
+                        if (davStatus == 207) req.reply(207, multi(row(base, token)), "X-Qili-Auth" to "web")
+                        else req.reply(401)
+                    }
+                    "/api/salt" -> req.reply(200, """{"salt":"${"a".repeat(64)}"}""")
+                    "/api/login" -> {
+                        assertEquals("efac05307f9907b772cf7967196b527baabaaebb43161b74aef8441bf70140a2",
+                            JSONObject(req.payload()).getString("password"))
+                        req.reply(200, "{}", "Set-Cookie" to "$session; Path=/; HttpOnly; Secure")
+                    }
+                    "/api/devices" -> {
+                        assertEquals(session, req.header("Cookie"))
+                        req.reply(200, """{"password":"$key"}""")
+                    }
+                    "/api/logout" -> req.reply(200, "{}")
+                    else -> error("Unexpected endpoint")
+                }
+            }
+            assertEquals(account, DavClient.authorize(site, user, input, client))
+            assertEquals(listOf(base, "/api/salt", "/api/login", "/api/devices", "/api/logout"), steps)
+        }
+    }
+
+    @Test fun malformedProbeNeverFallsBackToWebOrPersistsAnAmbiguousPassword() {
+        val success = multi(row(base, token))
+        for ((body, auth) in listOf(multi("") to "web", success to "other", success to "device,web")) {
+            val probe = http {
+                assertEquals("PROPFIND", it.method)
+                it.reply(207, body, "X-Qili-Auth" to auth)
+            }
+            assertThrows(SyncFailure::class.java) { DavClient.authorize(site, user, key, probe) }
         }
     }
 
@@ -174,12 +225,15 @@ class DavClientTest {
         for (bad in listOf("http://calendar.example", "$site/folder", "https://user:pw@calendar.example",
             "$site/../", "$site/?a", "$site#x", "$site\\path")) {
             assertThrows(SyncFailure::class.java) {
-                DavClient.authorize(bad, user, key, true, http { throw AssertionError("invalid site contacted") })
+                DavClient.authorize(bad, user, key, http { throw AssertionError("invalid site contacted") })
             }
         }
         for (status in listOf(301, 307, 401, 403, 429, 502)) {
             val failure = assertThrows(SyncFailure::class.java) {
-                DavClient.authorize(site, user, key, true, http { it.reply(status, "sensitive") })
+                DavClient.authorize(site, user, key, http {
+                    if (status != 401) assertEquals("PROPFIND", it.method)
+                    it.reply(status, "sensitive")
+                })
             }
             assertFalse(failure.message.orEmpty().contains("sensitive"))
             assertFalse(failure.message.orEmpty().contains(key))
@@ -199,8 +253,8 @@ class DavClientTest {
                 val local = req.url.newBuilder().scheme("http").host("127.0.0.1").port(port).build()
                 chain.proceed(req.newBuilder().url(local).build())
             }.build()
-        val signedIn = DavClient.authorize(site, user, "日历!🌅密钥", false, loopback)
-        assertEquals(signedIn, DavClient.authorize(site, user, signedIn.secret, true, loopback))
+        val signedIn = DavClient.authorize(site, user, "日历!🌅密钥", loopback)
+        assertEquals(signedIn, DavClient.authorize(site, user, signedIn.secret, loopback))
         val dav = DavClient(signedIn, loopback)
         val oldEvent = data.replace("UID:abc", "UID:abc\r\nDTSTART;VALUE=DATE:20010315")
             .replace("BEGIN:VCALENDAR", "BEGIN:VCALENDAR\r\nVERSION:2.0")

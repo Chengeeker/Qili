@@ -43,7 +43,7 @@ data class UiState(
 }
 
 interface UiActions {
-    fun login(server: String, username: String, password: String, deviceOnly: Boolean)
+    fun login(server: String, username: String, password: String)
     fun grant()
     fun logout()
     fun automatic(enabled: Boolean)

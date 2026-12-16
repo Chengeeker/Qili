@@ -36,9 +36,9 @@ class MainActivity : ComponentActivity(), UiActions {
         model.resumed()
     }
 
-    override fun login(server: String, username: String, password: String, deviceOnly: Boolean) {
+    override fun login(server: String, username: String, password: String) {
         model.task("正在连接栖历") {
-            service.login(server, username, password, deviceOnly)
+            service.login(server, username, password)
             if (applicationContext.allowed()) service.sync()
         }
     }

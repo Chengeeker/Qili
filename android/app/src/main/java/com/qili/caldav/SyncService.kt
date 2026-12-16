@@ -96,8 +96,8 @@ internal class SyncService(
             missingSources = selected.size != authorized.size)
     }
 
-    fun login(server: String, user: String, password: String, deviceOnly: Boolean) {
-        rememberAccount(DavClient.login(server, user, password, deviceOnly))
+    fun login(server: String, user: String, password: String) {
+        rememberAccount(DavClient.login(server, user, password))
         schedule()
     }
 

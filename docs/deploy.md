@@ -80,7 +80,7 @@ node scripts/init.mjs YOUR_D1_UUID qili qili-data
 
 ### 4. 建表并发布
 
-核对 `wrangler.local.jsonc` 的 `name` 和 `database_id` 后执行。第一条命令会列出迁移，首次应包含 `0001_initial.sql`。确认数据库无误，等待迁移成功，再执行第二条。
+核对 `wrangler.local.jsonc` 的 `name` 和 `database_id` 后执行。第一条命令会列出迁移，首次应包含 `0001_initial.sql` 和 `0002_password_sharing.sql`。确认数据库无误，等待迁移成功，再执行第二条。
 
 ```sh
 npx wrangler d1 migrations apply DB --remote --config wrangler.local.jsonc
@@ -134,6 +134,8 @@ QILI_URL=https://calendar.example.com node test/site.mjs
 
 **升级前**，在网页打开「导入与订阅 → 导出备份」，逐个下载 ICS。需要完整恢复账号、设备授权和订阅时，还要备份 D1、原始 `SECRET_KEY` 及部署配置。ICS 只含日历数据。D1 导出文件包含私人信息，请保存在仓库之外的受保护位置。
 
+升级到支持密码通用的版本时，请先应用 `0002_password_sharing.sql`，再部署新版 Worker。该迁移保留原有账号、日程和设备密码。密码通用默认关闭，无需重设密码。回退旧版 Worker 前请先关闭通用，保留新增的数据库字段和表。
+
 手动部署可按下面的命令备份，先确认上级目录安全，并把文件名中的日期换成当天日期。按钮部署可在电脑上下载**自己的仓库副本**，核对其中的 D1 ID，依次运行 `npm ci` 和 `npx wrangler login`，再把下面命令的配置文件名改成 `wrangler.jsonc`。导出时数据库会暂停处理其他请求，建议选在空闲时操作。[D1 导出说明](https://developers.cloudflare.com/d1/best-practices/import-export-data/)
 
 ```sh
@@ -166,7 +168,7 @@ npx wrangler deploy dist/index.js --no-bundle --config wrangler.local.jsonc
 | 「无法获取登录参数」 | 核对 `SECRET_KEY` 的拼写、长度和生效版本。已有账号请恢复原值，更换它会影响登录、手机授权及订阅解密 |
 | 无法打开日历、提示 `no such table` | 检查 `DB` 绑定、数据库 ID 和迁移日志。按钮部署确认 Deploy command 为 `npm run deploy`，手动部署重跑建表命令。无需清空数据库 |
 | 构建报 `dist/index.js` 不存在 | 检查 Build command 为 `npm run build`。手动部署确认下载了 `qili-deploy` 并且已进入正确目录 |
-| 手机提示密码错误或 `401` | 从网页「手机同步」重新生成该设备的密码，核对用户名大小写和 HTTPS 地址。设备密码可单独撤销 |
+| 手机提示密码错误或 `401` | 核对用户名大小写和 HTTPS 地址。系统 CalDAV 默认使用「手机同步」生成的设备密码。如要填网页密码，请先在网页「账号」开启「网页与日历密码通用」。栖历 Android 客户端可直接用网页密码登录 |
 | 浏览器可用，手机无法自动发现 | 尝试在域名后加 `/dav/`。检查客户端是否支持 CalDAV，以及 `PROPFIND`、`REPORT` 是否收到重定向或网页验证。不要为排错关闭全站防护 |
 | Google 链接无效或返回 `403`、`404` | 复制[非公开 iCal 网址](https://support.google.com/calendar/answer/37648?hl=zh-Hans)，以 `/basic.ics` 结尾。`/calendar/embed` 是展示页面。公开 iCal 地址仅适用于已公开的日历 |
 | Google 已修改，手机上还没变 | 先在栖历点「立即同步」，检查最近同步时间和错误提示，再让手机刷新对应日历。手机与 Google 各自有同步间隔 |

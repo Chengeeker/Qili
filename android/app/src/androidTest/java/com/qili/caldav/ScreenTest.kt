@@ -23,7 +23,7 @@ class ScreenTest {
         var chosen = emptySet<Long>()
         var copied = emptySet<String>()
 
-        override fun login(server: String, username: String, password: String, deviceOnly: Boolean) {
+        override fun login(server: String, username: String, password: String) {
             state = UiState(server = server, username = username)
         }
 
@@ -73,6 +73,9 @@ class ScreenTest {
         val demo = Demo()
         compose.setContent { QiliScreen(demo.state, demo) }
         capture("signin")
+        compose.onNodeWithText("网页密码或设备密码").assertExists()
+        compose.onNodeWithText("改用设备密码").assertDoesNotExist()
+        compose.onNodeWithText("改用网页密码").assertDoesNotExist()
         compose.onNodeWithText("登录栖历").assertIsNotEnabled()
         compose.onNodeWithTag("server").performTextInput("calendar.example.com")
         compose.onNodeWithTag("username").performTextInput("青禾")
@@ -100,10 +103,21 @@ class ScreenTest {
         compose.onNodeWithText("立即同步").assertExists()
     }
 
+    @Test fun devicePasswordUsesTheSameLoginForm() {
+        val demo = Demo()
+        compose.setContent { QiliScreen(demo.state, demo) }
+        compose.onNodeWithTag("server").performTextInput("calendar.example.com")
+        compose.onNodeWithTag("username").performTextInput("青禾")
+        compose.onNodeWithTag("password").performTextInput("f".repeat(32))
+        compose.onNodeWithTag("password").performImeAction()
+        compose.onNodeWithText("允许访问并恢复").assertExists()
+        compose.runOnIdle { assertEquals("青禾", demo.state.username) }
+    }
+
     @OptIn(ExperimentalTestApi::class)
     @Test fun largeTextInDarkLandscapeKeepsSelectionsWhenGoingBack() {
         val demo = Demo()
-        demo.login("https://calendar.example.com", "青禾", "", false)
+        demo.login("https://calendar.example.com", "青禾", "")
         demo.grant()
         demo.state = demo.state.copy(selected = setOf(8L), pending = 1)
         compose.setContent {
@@ -126,7 +140,7 @@ class ScreenTest {
 
     @Test fun unavailableSourcesCanBeClearedAfterReview() {
         val demo = Demo()
-        demo.login("https://calendar.example.com", "青禾", "", false)
+        demo.login("https://calendar.example.com", "青禾", "")
         demo.grant()
         demo.state = demo.state.copy(sources = emptyList(), missingSources = true)
         compose.setContent { QiliScreen(demo.state, demo) }

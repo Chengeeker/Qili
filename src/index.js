@@ -1,4 +1,4 @@
-import { credentials, deviceUser, mac, session } from './auth.js'
+import { credentials, davIdentity, mac, session } from './auth.js'
 import { assert, bytes, json, limitedText, MiB, parseInput, random } from './common.js'
 import { dav } from './dav.js'
 import { sync } from './google.js'
@@ -44,18 +44,22 @@ async function month(db,store,user,url) {
       }
     } catch { warnings++ }
   }
-  return json({username:user.username,calendars:await store.calendars(),devices:devices.results,
+  return json({username:user.username,sharedLogin:user.sharedLogin,deviceSession:user.deviceSession,
+    calendars:await store.calendars(),devices:devices.results,
     google:google.results[0] || null,events,warnings})
 }
 
 async function api(request,env,url,store) {
   const action = url.pathname.slice(5)
   const db = env.DB
-  if (request.method === 'GET' && action === 'salt') return json({salt:await mac(env,'kdf','v1')})
-  const user = await session(request,env)
-  if (request.method === 'GET' && action === 'session') {
-    return json({setup:!user && !await db.prepare('SELECT id FROM owner').first(),username:user?.username ?? null})
+  if (request.method === 'GET' && (action === 'salt' || action === 'session')) {
+    const owner = await db.prepare('SELECT davVerifier IS NOT NULL AS enabled FROM owner WHERE id=1').first()
+    const sharedLogin = !!owner?.enabled
+    if (action === 'salt') return json({salt:await mac(env,'kdf','v1'),sharedLogin})
+    const user = await session(request,env)
+    return json({setup:!owner,username:user?.username ?? null,sharedLogin})
   }
+  const user = await session(request,env)
   const publicAction = ['login','setup','logout'].includes(action)
   assert(user || publicAction,401,'请先登录')
   if (request.method === 'GET') {
@@ -77,7 +81,7 @@ async function api(request,env,url,store) {
   const raw = await limitedText(request,action === 'import' ? 18*MiB : 100*1024)
   const data = parseInput(() => JSON.parse(raw))
   assert(data && typeof data === 'object' && !Array.isArray(data),400,'请求格式错误')
-  if (publicAction || ['password','devices','revoke'].includes(action)) {
+  if (publicAction || ['password','devices','revoke','sharing'].includes(action)) {
     return credentials(env,request,action,data,publicAction ? (action === 'logout' ? user : null) : user)
   }
   if (['google','refresh','disconnect'].includes(action)) {
@@ -124,9 +128,11 @@ async function route(request,env) {
     if (request.method === 'OPTIONS') return new Response(null,{status:200,headers:{
       ...davHeader,Allow:'OPTIONS, GET, HEAD, PROPFIND, REPORT, PUT, DELETE',
     }})
-    const username = await deviceUser(request,env)
-    if (!username) return new Response(null,{status:401,headers:{...davHeader,'WWW-Authenticate':'Basic realm="Qili", charset="UTF-8"'}})
-    return dav(request,username,store)
+    const identity = await davIdentity(request,env)
+    if (!identity) return new Response(null,{status:401,headers:{...davHeader,'WWW-Authenticate':'Basic realm="Qili", charset="UTF-8"'}})
+    const result = await dav(request,identity.username,store)
+    if (request.method === 'PROPFIND') result.headers.set('X-Qili-Auth',identity.kind)
+    return result
   }
   return env.ASSETS.fetch(request)
 }
@@ -157,6 +163,7 @@ export default {
   async scheduled(_event,env) {
     await env.DB.prepare('DELETE FROM attempts WHERE expires<=?').bind(Date.now()).run()
     await env.DB.prepare('DELETE FROM sessions WHERE expires<=?').bind(Date.now()).run()
+    await env.DB.prepare('DELETE FROM device_sessions WHERE expires<=?').bind(Date.now()).run()
     await sync(env,new CalendarStore(env.DB),'cron')
   },
 }

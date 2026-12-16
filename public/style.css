@@ -275,13 +275,32 @@ dialog::backdrop { background:#09201b70; -webkit-backdrop-filter:blur(5px); back
 #settings .dialog-top { background:var(--bg); padding:16px 0; margin:0 0 0 0 }
 #settings nav { gap:4px }
 #settings .dialog-top [aria-pressed=true] { background:var(--surface); box-shadow:var(--shadow) }
-#settings section > :is(section,form:not(#connect,#create-device)) {
+#settings section > :is(section,form:not(#connect,#create-device,#sharing)) {
   background:var(--surface); padding:20px; border-radius:18px; border:1px solid var(--edge);
   margin-bottom:13px;
 }
 #settings section > :last-child { margin-bottom:0 }
 #settings h3 { display:flex; align-items:center; gap:10px }
 #settings h3 .icon { color:var(--forest); width:21px; height:21px }
+#manage-sharing { color:var(--forest); margin:-6px 0 -6px -10px; padding-inline:10px }
+#manage-sharing .icon { width:16px; height:16px }
+#device-session { background:var(--leaf); color:var(--forest); padding:10px 12px; border-radius:12px }
+#sharing-toggle {
+  flex:1; justify-content:flex-start; min-height:44px; padding:0; margin-block:-5px;
+  gap:10px; text-align:left; font:inherit;
+}
+.switch-track {
+  flex:none; margin-left:auto; width:46px; height:26px; border-radius:20px; padding:3px;
+  background:var(--hover); box-shadow:inset 0 0 0 1.5px var(--muted); transition:background-color .18s;
+}
+.switch-track::after {
+  content:""; display:block; background:var(--muted); border-radius:50%; width:20px; height:20px;
+  transform:scale(.78); transition:background-color .18s,transform .18s;
+}
+#sharing-toggle[aria-checked=true] .switch-track { background:var(--action); box-shadow:none }
+#sharing-toggle[aria-checked=true] .switch-track::after { background:var(--on-action); transform:translateX(20px) }
+#sharing .actions { justify-content:flex-end }
+#sharing-notice { background:var(--warning); color:var(--ink); padding:10px 12px; border-radius:12px }
 #drop {
   position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; color:var(--forest);
   padding:21px 12px; border:1.5px dashed #58977f; border-radius:14px; cursor:pointer;
@@ -407,7 +426,7 @@ fieldset label { margin-top:9px; font-weight:400 }
   #settings { padding:0 10px 10px }
   #settings .dialog-top { padding:10px 0 }
   #settings nav { gap:1px }
-  #settings section > :is(section,form:not(#connect,#create-device)) { padding:15px; border-radius:14px }
+  #settings section > :is(section,form:not(#connect,#create-device,#sharing)) { padding:15px; border-radius:14px }
   .dialog-top nav button,.actions button { padding:0 9px }
   input:not([type=checkbox],[type=file]),textarea { font-size:16px }
   .appointment { padding-left:16px }
@@ -426,4 +445,5 @@ fieldset label { margin-top:9px; font-weight:400 }
 }
 @media (max-width:360px) {
   header nav { gap:6px }
+  #sharing-toggle { font-size:16px; gap:7px }
 }

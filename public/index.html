@@ -179,7 +179,9 @@
     <section id="mobile" hidden>
       <section>
       <h3><svg class="icon"><use href="#phone"/></svg>手机同步</h3>
-      <p class="hint">先在下方生成设备密码，再到手机的日历应用或系统设置中添加 CalDAV 账号。填入服务器地址、用户名和设备密码，选择要同步的日历。</p>
+      <p class="hint">已用栖历 Android 客户端同步个人日历？无需在系统中重复添加，以免重复显示或提醒。</p>
+      <p class="hint" id="sync-hint"></p>
+      <button id="manage-sharing" type="button">管理登录方式<svg class="icon"><use href="#forward"/></svg></button>
       <div class="credentials">
         <div class="line"><div>服务器地址<strong id="server"></strong></div><button data-copy="server" class="square" aria-label="复制服务器地址"><svg class="icon"><use href="#copy"/></svg></button></div>
         <div class="line"><div>用户名<strong id="user"></strong></div><button data-copy="user" class="square" aria-label="复制用户名"><svg class="icon"><use href="#copy"/></svg></button></div>
@@ -188,12 +190,14 @@
       </section>
       <section>
       <h3><svg class="icon"><use href="#key"/></svg>设备密码</h3>
+      <p class="hint">每个设备密码只显示一次，撤销前可反复使用。建议每台设备单独生成。</p>
+      <p class="hint" id="device-session" hidden>你正在用设备密码登录。生成或撤销设备密码，请先退出，再用网页密码登录。</p>
       <form id="create-device">
         <label>设备名称<input name="name" placeholder="例如「我的手机」" maxlength="50" required></label>
         <button class="primary" type="submit">生成设备密码</button>
       </form>
       <div class="credentials generated" id="new-password" hidden>
-        <div class="line"><div>设备密码仅显示一次，请立即复制<strong id="secret"></strong></div><button data-copy="secret" class="square" aria-label="复制设备密码"><svg class="icon"><use href="#copy"/></svg></button></div>
+        <div class="line"><div>请复制并妥善保存设备密码<strong id="secret"></strong></div><button data-copy="secret" class="square" aria-label="复制设备密码"><svg class="icon"><use href="#copy"/></svg></button></div>
         <button class="secondary" id="clear-secret">已保存，隐藏密码</button>
       </div>
       <p class="error" role="alert" id="device-error"></p>
@@ -209,11 +213,31 @@
       <p class="hint">网页按本机时区显示日程（<span id="zone"></span>）。</p>
       <div class="line mobile-appearance">外观<div role="group" aria-label="外观" class="themes"></div></div>
       </section>
+      <section>
+        <h3>
+          <button id="sharing-toggle" type="button" role="switch" aria-checked="false"
+            aria-controls="sharing" aria-describedby="sharing-hint">
+            <svg class="icon"><use href="#key"/></svg>网页与日历密码通用
+            <span class="switch-track" aria-hidden="true"></span>
+          </button>
+        </h3>
+        <p class="hint" id="sharing-hint" role="status"></p>
+        <form id="sharing" hidden>
+          <p class="hint" id="sharing-notice"></p>
+          <input name="username" autocomplete="username" hidden>
+          <label>当前网页密码<input name="password" type="password" autocomplete="current-password" required aria-describedby="sharing-notice"></label>
+          <p class="error" role="alert"></p>
+          <div class="actions">
+            <button id="sharing-cancel" type="button">取消</button>
+            <button class="primary" type="submit">确认开启</button>
+          </div>
+        </form>
+      </section>
       <form id="password">
-        <h3><svg class="icon"><use href="#lock"/></svg>修改登录密码</h3>
-        <p class="hint">修改后，手机仍可使用已有设备密码同步。</p>
+        <h3><svg class="icon"><use href="#lock"/></svg>修改网页密码</h3>
+        <p class="hint" id="password-hint">修改后，手机仍可使用已有设备密码同步。</p>
         <input name="username" autocomplete="username" hidden>
-        <label>当前密码<input name="oldPassword" type="password" autocomplete="current-password" required></label>
+        <label>当前网页密码<input name="oldPassword" type="password" autocomplete="current-password" required></label>
         <label>新密码<input name="password" type="password" required autocomplete="new-password" placeholder="8～32 个字符"></label>
         <label>确认新密码<input name="repeat" type="password" required autocomplete="new-password"></label>
         <p class="error" role="alert"></p>

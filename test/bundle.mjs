@@ -1,7 +1,8 @@
 // Run against the actual GitHub Actions artifact in workerd and ephemeral D1.
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare'
 import { randomBytes } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
+import { davProofFor, stretch } from '../public/password.js'
 import { strict as assert } from 'node:assert'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
@@ -30,9 +31,11 @@ const mf = new Miniflare(convertV4MiniflareOptions({
 try {
   const base = (await mf.ready).origin
   const db = await mf.getD1Database('DB')
-  const ddl = readFileSync('migrations/0001_initial.sql','utf8').replace(/^--.*$/gm,'')
-  for (const statement of ddl.trim().split(/;\r?\n(?=\s*(?:CREATE|INSERT INTO))/)) {
-    await db.prepare(statement.trim()).run()
+  for (const file of readdirSync('migrations').filter(f => f.endsWith('.sql')).sort()) {
+    const ddl = readFileSync('migrations/'+file,'utf8').replace(/^--.*$/gm,'')
+    for (const statement of ddl.trim().split(/;\r?\n(?=\s*(?:CREATE|ALTER TABLE|INSERT INTO))/)) {
+      await db.prepare(statement.trim()).run()
+    }
   }
   const triggers = await db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type='trigger' AND tbl_name='events'").first()
   assert.equal(triggers.n,2)
@@ -45,8 +48,29 @@ try {
     return result.json()
   }
   const username = '栖历 Tester'
-  await post('setup',{username,password:token(),token:bindings.SETUP_TOKEN})
+  const raw = '测试:' + token().slice(0,16)
+  const {salt} = await fetch(base+'/api/salt').then(r=>r.json())
+  const password = await stretch(username,raw,salt)
+  await post('setup',{username,password,token:bindings.SETUP_TOKEN})
   const device = await post('devices',{name:'Synthetic test'})
+  const basic = secret => fetch(base+'/dav/',{method:'PROPFIND',headers:{
+    Authorization:'Basic '+Buffer.from(username+':'+secret).toString('base64'),Depth:'0',
+  }})
+  assert.equal((await basic(raw)).status,401)
+  await post('sharing',{enabled:true,password,davProof:await davProofFor(username,raw,salt)})
+  const proof = await basic(raw)
+  assert.equal(proof.status,207)
+  assert.equal(proof.headers.get('X-Qili-Auth'),'web')
+  const ownerCookie = cookie
+  await post('login',{username,password:await stretch(username,device.password,salt),device:device.password})
+  const deviceCookie = cookie
+  assert.ok((await fetch(base+'/api/session',{headers:{cookie:deviceCookie}}).then(r=>r.json())).username)
+  cookie = ownerCookie
+  await post('sharing',{enabled:false,password})
+  assert.equal((await fetch(base+'/api/session',{headers:{cookie:deviceCookie}}).then(r=>r.json())).username,null)
+  assert.equal((await basic(raw)).status,401)
+  assert.equal((await basic(device.password)).headers.get('X-Qili-Auth'),'device')
+  console.log('通过密码通用回归，已核对默认隔离、双向登录、关闭后设备会话失效与原授权保留。')
   const ics = 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:bundle\r\nDTSTART;VALUE=DATE:20260101\r\nSUMMARY:示例\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n'
   assert.equal((await post('import',{ics})).added,1)
   assert.equal((await post('import',{ics})).skipped,1)

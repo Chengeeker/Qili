@@ -54,24 +54,23 @@ class DavClient internal constructor(
             .callTimeout(120, TimeUnit.SECONDS)
             .build()
 
-        fun login(server: String, username: String, password: String, deviceOnly: Boolean): Account =
-            authorize(server, username, password, deviceOnly, transport)
+        fun login(server: String, username: String, password: String): Account =
+            authorize(server, username, password, transport)
 
         internal fun authorize(
-            server: String, username: String, password: String, deviceOnly: Boolean, http: OkHttpClient
+            server: String, username: String, password: String, http: OkHttpClient
         ): Account = safeCall {
             val origin = originOf(server)
             val user = Normalizer.normalize(username.trim(), Normalizer.Form.NFC)
             if (user in setOf("", ".", "..") || user.codePointCount(0, user.length) > 40 ||
                 user.any { it.isISOControl() || it in ":/\\" }) throw SyncFailure("请检查栖历用户名")
-            if (deviceOnly) {
-                val key = password.trim()
-                if (!deviceKey.matches(key)) throw SyncFailure("请输入「手机同步」生成的设备密码")
-                val account = Account(origin, user, key)
-                DavClient(account, http).read(verifyOnly = true)
-                return@safeCall account
+            if (password.isEmpty()) throw SyncFailure("请输入网页密码或设备密码")
+            // A web password may have the exact same format as a device key. Only a confirmed
+            // device key is reusable. In all other successful logins issue a per-device key.
+            if (deviceKey.matches(password)) {
+                val candidate = Account(origin, user, password)
+                if (DavClient(candidate, http).isDeviceKey()) return@safeCall candidate
             }
-            if (password.isEmpty()) throw SyncFailure("请输入网页登录密码")
             fun api(path: String, json: JSONObject? = null, cookie: String? = null): Request {
                 val request = Request.Builder().url("$origin/api/$path")
                 if (json != null) {
@@ -120,9 +119,23 @@ class DavClient internal constructor(
         .header("Authorization", Credentials.basic(account.username, account.secret, Charsets.UTF_8))
 
     /** An empty sync-token requests all resources, including events arbitrarily far in the past. */
-    fun list(): List<Remote> = safeCall { read(verifyOnly = false) }
+    fun list(): List<Remote> = safeCall {
+        http.execute(collectionRequest(verifyOnly = false), 207) { parse(it, verifyOnly = false) }
+    }
 
-    private fun read(verifyOnly: Boolean): List<Remote> {
+    private fun isDeviceKey(): Boolean =
+        http.execute(collectionRequest(verifyOnly = true), 207, 401) { response ->
+            if (response.code == 401) return@execute false
+            parse(response, verifyOnly = true)
+            // Older releases only accept device passwords for DAV and omit this header.
+            when (response.headers("X-Qili-Auth")) {
+                emptyList<String>(), listOf("device") -> true
+                listOf("web") -> false
+                else -> invalidReport()
+            }
+        }
+
+    private fun collectionRequest(verifyOnly: Boolean): Request {
         val query = if (verifyOnly) {
             """<D:propfind xmlns:D="DAV:"><D:prop><D:sync-token/></D:prop></D:propfind>"""
         } else {
@@ -131,15 +144,16 @@ class DavClient internal constructor(
                 <D:prop><D:getetag/><C:calendar-data/></D:prop>
             </D:sync-collection>"""
         }
-        val request = request(collection).header("Depth", if (verifyOnly) "0" else "1")
+        return request(collection).header("Depth", if (verifyOnly) "0" else "1")
             .method(if (verifyOnly) "PROPFIND" else "REPORT", query.toRequestBody(XML.toMediaType()))
             .build()
-        return http.execute(request, 207) { response ->
-            val handler = ReportReader(collection, verifyOnly)
-            val parser = SAXParserFactory.newInstance().apply { isNamespaceAware = true }.newSAXParser()
-            parser.parse(InputSource(QiliXml(response)), handler)
-            handler.complete()
-        }
+    }
+
+    private fun parse(response: Response, verifyOnly: Boolean): List<Remote> {
+        val handler = ReportReader(collection, verifyOnly)
+        val parser = SAXParserFactory.newInstance().apply { isNamespaceAware = true }.newSAXParser()
+        parser.parse(InputSource(QiliXml(response)), handler)
+        return handler.complete()
     }
 
     fun put(path: String?, etag: String?, ics: String): Remote = safeCall {
@@ -202,10 +216,10 @@ private fun Response.smallJson(): JSONObject {
     return JSONObject(source.readUtf8())
 }
 
-private inline fun <T> OkHttpClient.execute(request: Request, expected: Int, block: (Response) -> T): T {
+private inline fun <T> OkHttpClient.execute(request: Request, vararg expected: Int, block: (Response) -> T): T {
     newCall(request).execute().use { response ->
-        if (response.code != expected) throw when (response.code) {
-            401 -> SyncFailure(if (request.method == "POST") "用户名或网页密码错误" else "设备授权无效，请重新登录")
+        if (response.code !in expected) throw when (response.code) {
+            401 -> SyncFailure(if (request.method == "POST") "用户名或密码不正确" else "设备授权无效，请重新登录")
             403 -> SyncFailure("服务器拒绝访问或写入，请检查授权、日程格式和站点防护")
             409, 412 -> SyncFailure("其他设备已更改日程，未覆盖，请重新同步", true)
             413 -> SyncFailure("日程过大，未上传")

@@ -124,7 +124,6 @@ private fun Connected(state: UiState, actions: UiActions, wide: Boolean) {
 private fun Login(state: UiState, actions: UiActions, wide: Boolean) {
     var server by rememberSaveable(state.server) { mutableStateOf(state.server) }
     var username by rememberSaveable { mutableStateOf("") }
-    var device by rememberSaveable { mutableStateOf(false) }
     // Keep the password out of saved instance state.
     var password by remember { mutableStateOf("") }
     var visible by remember { mutableStateOf(false) }
@@ -136,21 +135,13 @@ private fun Login(state: UiState, actions: UiActions, wide: Boolean) {
             focus.clearFocus()
             visible = false
             val host = server.trim()
-            actions.login(if ("://" in host) host else "https://" + host, username.trim(), password, device)
+            actions.login(if ("://" in host) host else "https://" + host, username.trim(), password)
         }
     }
 
     Welcome(wide, "栖历  Qili", "日程迁移与同步") {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Heading("登录", Modifier.weight(1f))
-            TextButton(enabled = ready, onClick = {
-                device = !device
-                password = ""
-                visible = false
-            }) { Text(if (device) "改用网页密码" else "改用设备密码") }
-        }
-        Note(if (device) "在栖历网页「手机同步」中生成这台手机的设备密码。"
-             else "使用栖历网页账号登录，为这台手机生成独立的设备密码。")
+        Heading("登录")
+        Note("直接用网页密码登录，或填写「手机同步」里生成的设备密码。")
         OutlinedTextField(
             value = server, onValueChange = { server = it }, enabled = ready,
             modifier = Modifier.fillMaxWidth().testTag("server"), singleLine = true,
@@ -167,7 +158,7 @@ private fun Login(state: UiState, actions: UiActions, wide: Boolean) {
         OutlinedTextField(
             value = password, onValueChange = { password = it }, enabled = ready,
             modifier = Modifier.fillMaxWidth().testTag("password"), singleLine = true,
-            label = { Text(if (device) "设备密码" else "网页密码") },
+            label = { Text("网页密码或设备密码") },
             leadingIcon = { Icon(Icons.Outlined.Lock, null) },
             trailingIcon = {
                 IconButton(enabled = ready, onClick = { visible = !visible }) {

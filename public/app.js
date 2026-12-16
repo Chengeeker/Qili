@@ -1,6 +1,6 @@
 import {readFiles} from './archive.js'
 import {batches} from './batches.js'
-import {derivePassword, validateNewPassword} from './password.js'
+import {derivePassword, deriveDavProof, validateNewPassword} from './password.js'
 import {normalizeUsername, usernameError} from './username.js'
 import {eventData, initCalendar, monthRange, node, openEvent} from './calendar.js'
 
@@ -45,7 +45,7 @@ async function api(path, payload) {
   const response = await fetch('/api/' + path, options).catch(() => {
     throw new Error('网络连接失败，请检查后重试')
   })
-  if (response.status === 401 && state && path !== 'password') {
+  if (response.status === 401 && state && !['password','sharing'].includes(path)) {
     location.reload()
     throw new Error('登录已过期，请重新登录')
   }
@@ -108,17 +108,18 @@ function show(screen) {
   for (const id of ['startup','auth','app']) $(id).hidden = id !== screen
 }
 
-function startSession(setup) {
+function startSession(setup,sharedLogin) {
   initialSetup = setup
   const signIn = $('sign-in')
   signIn.reset()
   $('welcome').textContent = setup ? '创建个人账号' : '登录栖历'
   $('sign-in-label').textContent = setup ? '创建账号并登录' : '登录'
-  $('auth-hint').textContent = setup ? '首次使用，请通过部署时的密钥创建唯一的日历账号。' : '使用你的个人账号管理日程和手机同步。'
+  $('auth-hint').textContent = setup ? '首次使用，请通过部署时的密钥创建唯一的日历账号。' :
+    sharedLogin ? '输入用户名，使用网页密码或任一有效的设备密码登录。' : '使用你的个人账号管理日程和手机同步。'
   for (const id of ['setup-token','repeat-password','username-hint']) $(id).hidden = !setup
   signIn.elements.token.disabled = signIn.elements.repeat.disabled = !setup
   signIn.elements.password.autocomplete = setup ? 'new-password' : 'current-password'
-  signIn.elements.password.placeholder = setup ? '8～32 个字符' : '输入登录密码'
+  signIn.elements.password.placeholder = setup ? '8～32 个字符' : sharedLogin ? '网页密码或设备密码' : '输入网页密码'
   const now = new Date()
   $('day-print').textContent = String(now.getDate()).padStart(2,'0')
   $('week-print').textContent = now.toLocaleDateString('zh-CN',{weekday:'long'})
@@ -142,8 +143,10 @@ submit('sign-in', async ({token,username,password,repeat}, form) => {
     validateNewPassword(password)
     if (repeat !== password) throw new Error('两次输入的密码不一致')
   }
-  const key = await derivePassword(username,password)
-  await api(initialSetup ? 'setup' : 'login', {username,password:key,token:token?.trim()})
+  let sharedLogin = false
+  const key = await derivePassword(username,password, enabled => { sharedLogin = enabled })
+  const device = !initialSetup && sharedLogin && /^[a-f0-9]{32}$/.test(password) ? password : undefined
+  await api(initialSetup ? 'setup' : 'login', {username,password:key,device,token:token?.trim()})
   form.reset()
   await load()
 })
@@ -182,7 +185,7 @@ function failedStartup(error) {
 async function start() {
   const session = await api('session')
   if (session.username) await load()
-  else startSession(session.setup)
+  else startSession(session.setup,session.sharedLogin)
 }
 $('retry').onclick = () => location.reload()
 $('retry-state').onclick = $('reload').onclick = () => load()
@@ -229,6 +232,9 @@ for (const button of document.querySelectorAll('[data-settings]')) {
 }
 
 function openSettings(tab) {
+  closeSharing()
+  $('password').reset()
+  $('password').querySelector('.error').textContent = ''
   for (const section of settings.querySelectorAll(':scope > section')) section.hidden = section.id !== tab
   for (const button of settings.querySelectorAll('[data-settings]')) {
     button.setAttribute('aria-pressed',button.dataset.settings === tab)
@@ -240,6 +246,7 @@ function openSettings(tab) {
     $('account-name').textContent = state.username
     $('password').elements.username.value = state.username
     $('zone').textContent = Intl.DateTimeFormat().resolvedOptions().timeZone
+    renderSharing()
   }
   if (!settings.open) settings.showModal()
   settings.scrollTop = 0
@@ -247,10 +254,64 @@ function openSettings(tab) {
 
 settings.onclose = () => {
   clearSecret()
+  closeSharing()
   for (const form of settings.querySelectorAll('form')) form.reset()
   for (const text of settings.querySelectorAll('.error,.result')) text.textContent = ''
   resetFiles()
 }
+
+function renderSharing() {
+  $('sharing-toggle').setAttribute('aria-checked',String(!!state.sharedLogin))
+  $('sharing-hint').textContent = state.sharedLogin
+    ? '已开启。网页和 CalDAV 都接受网页密码或任一有效的设备密码。'
+    : '已关闭。网页登录用网页密码，CalDAV 同步用设备密码。'
+  $('password-hint').textContent = state.sharedLogin
+    ? '使用网页密码的 CalDAV 账号需要更新密码。设备密码继续有效。'
+    : '修改后，手机仍可使用已有设备密码同步。'
+}
+
+function closeSharing() {
+  const form = $('sharing')
+  form.reset()
+  form.hidden = true
+  form.querySelector('.error').textContent = ''
+}
+
+$('manage-sharing').onclick = () => {
+  openSettings('account')
+  $('sharing-toggle').focus()
+}
+$('sharing-toggle').onclick = () => {
+  const form = $('sharing')
+  if (!form.hidden) return closeSharing()
+  $('sharing-notice').textContent = state.sharedLogin
+    ? '关闭后，使用设备密码登录的网页会退出。用网页密码连接的 CalDAV 账号需要改用设备密码。'
+    : '开启后，CalDAV 可用网页密码同步。所有设备密码，包括之前生成的，都能登录网页查看和修改日程。'
+  form.querySelector('[type=submit]').textContent = state.sharedLogin ? '确认关闭' : '确认开启'
+  form.elements.username.value = state.username
+  form.hidden = false
+  form.elements.password.focus()
+  form.scrollIntoView({block:'nearest'})
+}
+$('sharing-cancel').onclick = () => {
+  closeSharing()
+  $('sharing-toggle').focus()
+}
+
+submit('sharing', async ({password},form) => {
+  const enabled = !state.sharedLogin
+  form.elements.password.value = ''
+  const result = await api('sharing',{
+    enabled, password:await derivePassword(state.username,password),
+    davProof:enabled ? await deriveDavProof(state.username,password) : undefined,
+  })
+  state.sharedLogin = result.sharedLogin
+  state.deviceSession = result.deviceSession
+  closeSharing()
+  renderSharing()
+  toast(enabled ? '已开启密码通用' : '已关闭密码通用')
+  requestAnimationFrame(() => $('sharing-toggle').focus())
+})
 
 submit('password', async ({oldPassword,password,repeat},form) => {
   validateNewPassword(password)
@@ -258,9 +319,12 @@ submit('password', async ({oldPassword,password,repeat},form) => {
   await api('password',{
     oldPassword:await derivePassword(state.username,oldPassword),
     password:await derivePassword(state.username,password),
+    davProof:state.sharedLogin ? await deriveDavProof(state.username,password) : undefined,
   })
+  state.deviceSession = false
+  closeSharing()
   form.reset()
-  toast('登录密码已更新')
+  toast('网页密码已更新')
 })
 $('logout').onclick = () => run($('logout'),$('password').querySelector('.error'),async () => {
   await api('logout',{})
@@ -270,7 +334,7 @@ $('logout').onclick = () => run($('logout'),$('password').querySelector('.error'
 function clearSecret() {
   $('secret').textContent = ''
   $('new-password').hidden = true
-  $('create-device').hidden = false
+  $('create-device').hidden = !!state.deviceSession
 }
 $('clear-secret').onclick = clearSecret
 
@@ -289,15 +353,23 @@ for (const button of document.querySelectorAll('[data-copy]')) {
 function renderDevices() {
   $('server').textContent = location.origin
   $('user').textContent = state.username
+  $('sync-hint').textContent = state.sharedLogin
+    ? '添加 CalDAV 账号时，填入下方的服务器地址和用户名，密码可用网页密码或设备密码。'
+    : '添加 CalDAV 账号时，填入下方的服务器地址、用户名和设备密码。想直接用网页密码，可在账号设置中开启密码通用。'
+  $('device-session').hidden = !state.deviceSession
+  $('create-device').hidden = !!state.deviceSession || !$('new-password').hidden
   $('devices').replaceChildren()
   if (!state.devices.length) $('devices').append(node('p','尚未授权设备','hint'))
   for (const device of state.devices) {
     const item = node('div','','line device')
     const info = node('div','')
     info.append(node('strong',device.name),new Date(device.created).toLocaleDateString('zh-CN') + ' 创建')
+    item.append(info)
+    $('devices').append(item)
+    if (state.deviceSession) continue
     const revoke = node('button','撤销','danger')
     revoke.onclick = async () => {
-      if (!await confirmAction('撤销「' + device.name + '」的密码？','此设备将无法继续同步，已下载的日程可能仍保留在设备上。')) return
+      if (!await confirmAction('撤销「' + device.name + '」的密码？','使用此密码的同步将停止，相关网页会话会退出。已下载的日程仍可能保留在设备上。')) return
       run(revoke,$('device-error'),async () => {
         await api('revoke',{id:device.id})
         clearSecret()
@@ -306,8 +378,7 @@ function renderDevices() {
         toast('设备密码已撤销')
       })
     }
-    item.append(info,revoke)
-    $('devices').append(item)
+    item.append(revoke)
   }
 }
 
