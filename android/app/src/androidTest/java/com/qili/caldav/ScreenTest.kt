@@ -69,6 +69,32 @@ class ScreenTest {
         image.recycle()
     }
 
+    @Test fun documentsCanBeReadBeforeSignIn() {
+        val demo = Demo()
+        compose.setContent { QiliScreen(demo.state, demo) }
+        for (entry in listOf("检查更新", "关于应用", "开放源代码许可", "隐私政策")) {
+            compose.onNodeWithText(entry).performScrollTo().assertIsDisplayed()
+        }
+        capture("app-info")
+        compose.onNodeWithText("隐私政策").performClick()
+        fun waitFor(text: String) = compose.waitUntil(10000) {
+            compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        waitFor("1. 信息与用途")
+        capture("privacy")
+        compose.onNodeWithText("7. 政策变更与联系").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("返回").performClick()
+        compose.onNodeWithText("开放源代码许可").performScrollTo().performClick()
+        waitFor("AndroidX · Jetpack Compose")
+        capture("licenses")
+        compose.onNodeWithText("AndroidX · Jetpack Compose · Material 3").performClick()
+        waitFor("TERMS AND CONDITIONS")
+        compose.onNodeWithText("返回").performClick()
+        compose.onNodeWithText("OkHttp · Okio").assertExists()
+        compose.onNodeWithText("返回").performClick()
+        compose.onNodeWithText("登录栖历").assertIsNotEnabled()
+    }
+
     @Test fun loginRestoreAndApproveOneCopy() {
         val demo = Demo()
         compose.setContent { QiliScreen(demo.state, demo) }

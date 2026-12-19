@@ -92,6 +92,7 @@ private fun Connected(state: UiState, actions: UiActions, wide: Boolean) {
                 Text("前往系统设置")
             }
             AccountRow(state) { logout = true }
+            ApplicationSettings()
         }
         preview != null -> Review(wide, state, preview, selection.isEmpty(), goBack) { copies ->
             picking = false
@@ -172,6 +173,7 @@ private fun Login(state: UiState, actions: UiActions, wide: Boolean) {
         )
         Feedback(state)
         PrimaryAction("登录栖历", canSubmit, submit)
+        ApplicationSettings()
     }
 }
 
@@ -320,6 +322,7 @@ private fun Home(
         Note("在系统日历中新建日程时，选择「栖历 · 个人日历」即可参与同步。为防误删，删除操作不会同步到另一端。",
             Modifier.padding(horizontal = 4.dp))
         AccountRow(state, logout)
+        ApplicationSettings()
     }
     if (wide) {
         Row(Modifier.fillMaxSize().verticalScroll(scroll).padding(vertical = 16.dp),
@@ -337,8 +340,27 @@ private fun Home(
 }
 
 @Composable
+private fun ApplicationSettings() {
+    val info = dev.chengeeker.appinfo.rememberAppInfo()
+    Surface(shape = MaterialTheme.shapes.large) {
+        Column {
+            listOf(
+                Triple(Icons.Outlined.SystemUpdate, "检查更新", info.check),
+                Triple(Icons.Outlined.Info, "关于应用", info.about),
+                Triple(Icons.Outlined.Description, "开放源代码许可", info.licenses),
+                Triple(Icons.Outlined.PrivacyTip, "隐私政策", info.privacy)
+            ).forEach { (icon, label, action) ->
+                Setting(icon, label, null, Modifier.clickable(role = Role.Button, onClick = action)) {
+                    Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null)
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun Setting(
-    icon: ImageVector, title: String, detail: String, modifier: Modifier = Modifier,
+    icon: ImageVector, title: String, detail: String?, modifier: Modifier = Modifier,
     attention: Boolean = false, trailing: @Composable () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -347,7 +369,7 @@ private fun Setting(
         Icon(icon, null, tint = if (attention) colors.tertiary else colors.primary)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(detail, style = MaterialTheme.typography.bodyMedium,
+            if (detail != null) Text(detail, style = MaterialTheme.typography.bodyMedium,
                 color = if (attention) colors.tertiary else colors.onSurfaceVariant)
         }
         trailing()
