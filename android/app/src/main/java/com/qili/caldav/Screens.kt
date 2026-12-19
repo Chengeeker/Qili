@@ -346,9 +346,9 @@ private fun ApplicationSettings() {
         Column {
             listOf(
                 Triple(Icons.Outlined.SystemUpdate, "检查更新", info.check),
-                Triple(Icons.Outlined.Info, "关于应用", info.about),
                 Triple(Icons.Outlined.Description, "开放源代码许可", info.licenses),
-                Triple(Icons.Outlined.PrivacyTip, "隐私政策", info.privacy)
+                Triple(Icons.Outlined.PrivacyTip, "隐私政策", info.privacy),
+                Triple(Icons.Outlined.Info, "关于应用", info.about)
             ).forEach { (icon, label, action) ->
                 Setting(icon, label, null, Modifier.clickable(role = Role.Button, onClick = action)) {
                     Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null)

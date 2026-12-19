@@ -72,7 +72,7 @@ class ScreenTest {
     @Test fun documentsCanBeReadBeforeSignIn() {
         val demo = Demo()
         compose.setContent { QiliScreen(demo.state, demo) }
-        for (entry in listOf("检查更新", "关于应用", "开放源代码许可", "隐私政策")) {
+        for (entry in listOf("检查更新", "开放源代码许可", "隐私政策", "关于应用")) {
             compose.onNodeWithText(entry).performScrollTo().assertIsDisplayed()
         }
         capture("app-info")
