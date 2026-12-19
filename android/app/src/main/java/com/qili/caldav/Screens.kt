@@ -341,7 +341,9 @@ private fun Home(
 
 @Composable
 private fun ApplicationSettings() {
-    val info = dev.chengeeker.appinfo.rememberAppInfo()
+    val view = androidx.compose.ui.platform.LocalView.current
+    val pulse: () -> Unit = { view.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP) }
+    val info = dev.chengeeker.appinfo.rememberAppInfo(pulse)
     Surface(shape = MaterialTheme.shapes.large) {
         Column {
             listOf(
@@ -350,7 +352,7 @@ private fun ApplicationSettings() {
                 Triple(Icons.Outlined.PrivacyTip, "隐私政策", info.privacy),
                 Triple(Icons.Outlined.Info, "关于应用", info.about)
             ).forEach { (icon, label, action) ->
-                Setting(icon, label, null, Modifier.clickable(role = Role.Button, onClick = action)) {
+                Setting(icon, label, null, Modifier.clickable(role = Role.Button) { pulse(); action() }) {
                     Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null)
                 }
             }
