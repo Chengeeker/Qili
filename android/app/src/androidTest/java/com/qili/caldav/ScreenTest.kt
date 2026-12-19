@@ -77,12 +77,21 @@ class ScreenTest {
         }
         capture("app-info")
         compose.onNodeWithText("隐私政策").performClick()
-        fun waitFor(text: String) = compose.waitUntil(10000) {
-            compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
+        fun waitFor(text: String) {
+            try {
+                compose.waitUntil(10000) {
+                    compose.waitForIdle()
+                    compose.onAllNodesWithText(text, substring = true, useUnmergedTree = true)
+                        .fetchSemanticsNodes().isNotEmpty()
+                }
+            } catch (e: ComposeTimeoutException) {
+                capture("document-timeout")
+                throw AssertionError("Missing $text in " + compose.onAllNodes(isRoot(), useUnmergedTree = true).printToString(), e)
+            }
         }
         waitFor("1. 信息与用途")
         capture("privacy")
-        compose.onNodeWithText("7. 政策变更与联系").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("7. 政策变更与联系", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("返回").performClick()
         compose.onNodeWithText("开放源代码许可").performScrollTo().performClick()
         waitFor("AndroidX · Jetpack Compose")
