@@ -244,7 +244,15 @@ internal class SyncPlan(
                     skippedUids += event.uid
                     continue
                 }
-                val result = put(prior?.path, prior?.etag, ics)
+                val result = try {
+                    put(prior?.path, prior?.etag, ics)
+                } catch (e: SyncFailure) {
+                    if (!e.perEvent) throw e
+                    val label = event.title.ifBlank { "无标题日程" }.take(30)
+                    skipped += "「$label」(${event.whenLabel()}) · ${e.message ?: "服务器拒收"}"
+                    skippedUids += event.uid
+                    continue
+                }
                 sent++
                 Cloud(result, event).also { cloud[event.uid] = it }
             }

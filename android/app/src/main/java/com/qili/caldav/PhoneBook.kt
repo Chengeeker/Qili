@@ -30,19 +30,24 @@ class PhoneBook(context: Context) {
     private var targetId: Long? = null
     private var account = ""
 
-    fun sources(): List<Source> = calendarCall {
+    fun sources(serverOrigin: String = ""): List<Source> = calendarCall {
         query(C.CONTENT_URI, arrayOf(C._ID, C.CALENDAR_DISPLAY_NAME, C.ACCOUNT_NAME,
             C.ACCOUNT_TYPE, C.NAME), "${C.DELETED}=0 AND ${C.CALENDAR_ACCESS_LEVEL}>=?",
             arrayOf(C.CAL_ACCESS_READ.toString())) {
             val local = string(C.ACCOUNT_TYPE) == CalendarContract.ACCOUNT_TYPE_LOCAL
-            if (local && (string(C.NAME).startsWith(PREFIX) || string(C.ACCOUNT_NAME).startsWith(PREFIX))) {
+            val internalName = string(C.NAME)
+            val accountName = string(C.ACCOUNT_NAME)
+            if (local && (internalName.startsWith(PREFIX) || accountName.startsWith(PREFIX))) {
+                null
+            } else if (isSelfSubscription(serverOrigin, internalName)) {
                 null
             } else {
-                Source(long(C._ID), string(C.CALENDAR_DISPLAY_NAME).ifBlank {
-                    string(C.NAME).ifBlank { "未命名日历" }
-                }, string(C.ACCOUNT_NAME), local)
+                val rawName = string(C.CALENDAR_DISPLAY_NAME).ifBlank {
+                    internalName.ifBlank { "未命名日历" }
+                }
+                Source(long(C._ID), rawName, accountName, local, friendlyCalendarName(rawName, internalName))
             }
-        }.filterNotNull().sortedWith(compareByDescending<Source> { it.local }.thenBy { it.name })
+        }.filterNotNull().sortedWith(compareByDescending<Source> { it.local }.thenBy { it.displayName })
     }
 
     fun ensureTarget(key: String): Long = calendarCall {
@@ -99,7 +104,7 @@ class PhoneBook(context: Context) {
             val start = optionalLong(E.DTSTART) ?: throw SyncFailure("日程缺少开始时间，请检查源日历")
             val rawDuration = string(E.DURATION)
             val rawEnd = optionalLong(E.DTEND)
-            val end = if (rawEnd == null || (rawEnd <= 0L && rawDuration.isNotBlank() && start > 0L)) {
+            val end = if (rawEnd == null || (rawEnd == 0L && rawDuration.isNotBlank())) {
                 start + duration(rawDuration, day)
             } else rawEnd
             val uid = string(E.UID_2445).ifBlank {
@@ -287,36 +292,9 @@ class PhoneBook(context: Context) {
             val id = long(C._ID)
             if (id == targetId) return@query
             val meta = listOf(string(C.CALENDAR_DISPLAY_NAME), string(C.ACCOUNT_NAME), string(C.NAME))
-                .joinToString(" ").lowercase()
-            when {
-                "birthday" in meta || "生日" in meta -> put(id, "的生日")
-                "anniversary" in meta || "纪念日" in meta -> put(id, "纪念日")
-                "countdown" in meta || "倒数日" in meta -> put(id, "倒数日")
-            }
+                .joinToString(" ")
+            calendarSuffix(meta)?.let { put(id, it) }
         }
-    }
-
-    private fun enrichTitle(raw: String, suffix: String?): String {
-        val title = raw.trim()
-        if (title.isEmpty() || suffix == null) return raw
-        val lower = title.lowercase()
-        val alreadyLabeled = when (suffix) {
-            "的生日" -> "生日" in title || "birthday" in lower
-            "纪念日" -> "纪念" in title || "周年" in title || "anniv" in lower
-            "倒数日" -> "倒数" in title || "countdown" in lower
-            else -> false
-        }
-        return if (alreadyLabeled) raw else title + suffix
-    }
-
-    private fun normalizeRule(raw: String): String {
-        if (raw.isBlank()) return raw
-        val parts = raw.split(';').filter { it.isNotBlank() }
-        val hasCount = parts.any { it.startsWith("COUNT=", ignoreCase = true) }
-        val hasUntil = parts.any { it.startsWith("UNTIL=", ignoreCase = true) }
-        return if (hasCount && hasUntil) {
-            parts.filterNot { it.startsWith("UNTIL=", ignoreCase = true) }.joinToString(";")
-        } else raw
     }
 
     private fun duration(raw: String, day: Boolean): Long {
@@ -341,5 +319,58 @@ class PhoneBook(context: Context) {
             E.TITLE, E.EVENT_LOCATION, E.DESCRIPTION, E.DTSTART, E.DTEND, E.DURATION, E.ALL_DAY,
             E.EVENT_TIMEZONE, E.RRULE, E.RDATE, E.EXDATE, E.ORIGINAL_INSTANCE_TIME, E.ORIGINAL_ID,
             E.ORIGINAL_SYNC_ID, E.STATUS)
+    }
+}
+
+internal fun isSelfSubscription(serverOrigin: String, calendarName: String): Boolean {
+    val origin = serverOrigin.trim().trimEnd('/').lowercase()
+    val name = calendarName.trim().lowercase()
+    return origin.isNotEmpty() && name.startsWith("$origin/dav/calendars/")
+}
+
+internal fun calendarSuffix(meta: String): String? {
+    val lower = meta.lowercase()
+    return when {
+        "birthday" in lower || "生日" in meta -> "的生日"
+        "anniversary" in lower || "纪念日" in meta -> "纪念日"
+        "countdown" in lower || "倒数日" in meta -> "倒数日"
+        else -> null
+    }
+}
+
+internal fun enrichTitle(raw: String, suffix: String?): String {
+    val title = raw.trim()
+    if (title.isEmpty() || suffix == null) return raw
+    val lower = title.lowercase()
+    val alreadyLabeled = when (suffix) {
+        "的生日" -> "生日" in title || "birthday" in lower
+        "纪念日" -> "纪念" in title || "周年" in title || "anniv" in lower
+        "倒数日" -> "倒数" in title || "countdown" in lower
+        else -> false
+    }
+    return if (alreadyLabeled) raw else title + suffix
+}
+
+internal fun normalizeRule(raw: String): String {
+    if (raw.isBlank()) return raw
+    val parts = raw.split(';').filter { it.isNotBlank() }
+    val hasCount = parts.any { it.startsWith("COUNT=", ignoreCase = true) }
+    val hasUntil = parts.any { it.startsWith("UNTIL=", ignoreCase = true) }
+    return if (hasCount && hasUntil) {
+        parts.filterNot { it.startsWith("UNTIL=", ignoreCase = true) }.joinToString(";")
+    } else raw
+}
+
+internal fun friendlyCalendarName(displayName: String, internalName: String = ""): String {
+    val raw = displayName.trim()
+    val key = (raw.ifEmpty { internalName.trim() }).lowercase()
+    return when {
+        key == "local account" -> "本地日历"
+        key == "birthday@localhost" || key == "oplus_new_birthday_default_calendar" -> "生日（系统）"
+        key == "oplus_anniversary_default_calendar" -> "纪念日（系统）"
+        key == "oplus_countdown_default_calendar" -> "倒数日（系统）"
+        key == "oplus_course_default_calendar" -> "课程表（系统）"
+        key == "service@localhost" -> "系统服务"
+        else -> raw
     }
 }

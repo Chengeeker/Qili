@@ -18,7 +18,7 @@ data class Account(val server: String, val username: String, val secret: String)
     override fun toString() = "Account(…)"
 }
 data class Remote(val path: String, val etag: String, val ics: String)
-class SyncFailure(message: String, val retryable: Boolean = false) : Exception(message)
+class SyncFailure(message: String, val retryable: Boolean = false, val perEvent: Boolean = false) : Exception(message)
 
 data class Entry(
     val uid: String, val title: String, val start: Long, val end: Long,
@@ -27,7 +27,7 @@ data class Entry(
     val exdates: String = "", val rdates: String = "", val alarms: List<Int> = emptyList(),
     val overrides: List<Entry> = emptyList(), val originalStart: Long? = null, val cancelled: Boolean = false
 )
-data class Source(val id: Long, val name: String, val account: String, val local: Boolean)
+data class Source(val id: Long, val name: String, val account: String, val local: Boolean, val displayName: String = name)
 data class PhoneRow(val id: Long, val calendar: Long, val event: Entry)
 data class ReviewItem(val id: String, val title: String, val whenText: String, val detail: String, val canCopy: Boolean)
 data class Preview(val total: Int, val uploads: Int, val duplicates: Int, val restores: Int, val review: List<ReviewItem>)

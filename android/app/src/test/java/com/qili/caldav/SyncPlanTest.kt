@@ -263,4 +263,38 @@ class SyncPlanTest {
         assertTrue(result.warning.contains("异常时区"))
         assertTrue(result.warning.contains("时区或日期格式无法识别"))
     }
+
+    @Test fun serverPerEventRejectionIsSkippedWhileValidEventsUploadAndFatalErrorStops() {
+        val f = Fake()
+        val rejected = event.copy(uid = "rejected@qili", title = "被拒日程")
+        val ok = event.copy(uid = "ok@qili", title = "正常日程", start = start + 7_200_000, end = start + 10_800_000)
+        f.phone[1L] = PhoneRow(1, 10, rejected)
+        f.phone[2L] = PhoneRow(2, 10, ok)
+        val result = f.plan().apply(
+            emptySet(),
+            put = { _, _, ics ->
+                val uid = Ical.read(ics).uid
+                if (uid == rejected.uid) throw SyncFailure("服务器拒绝了该日程格式（400）", perEvent = true)
+                f.puts++
+                Remote("/personal/$uid.ics", "\"v1\"", ics)
+            },
+            save = { old, entry -> PhoneRow(old?.id ?: 100L, target, entry) },
+            checkpoint = { id, link -> f.links[id] = link }
+        )
+        assertEquals(1, f.puts)
+        assertEquals(1, result.pending)
+        assertTrue(result.warning.contains("被拒日程"))
+        assertTrue(result.warning.contains("400"))
+
+        val f2 = Fake()
+        f2.phone[1L] = PhoneRow(1, 10, ok)
+        assertThrows(SyncFailure::class.java) {
+            f2.plan().apply(
+                emptySet(),
+                put = { _, _, _ -> throw SyncFailure("设备授权无效，请重新登录") },
+                save = { old, entry -> PhoneRow(old?.id ?: 100L, target, entry) },
+                checkpoint = { _, _ -> }
+            )
+        }
+    }
 }

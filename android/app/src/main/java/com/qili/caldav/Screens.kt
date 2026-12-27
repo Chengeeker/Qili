@@ -430,8 +430,8 @@ private fun Sources(
             val checked = source.id in current
             val origin = if (source.local) "本地日历" else "账号日历"
             Setting(if (source.local) Icons.Outlined.PhoneAndroid else Icons.Outlined.CalendarToday,
-                source.name.ifBlank { "未命名日历" },
-                if (source.account.isBlank() || source.account == source.name) origin else "$origin · ${source.account}",
+                source.displayName.ifBlank { "未命名日历" },
+                if (source.account.isBlank() || source.account == source.name || source.account == source.displayName) origin else "$origin · ${source.account}",
                 Modifier.toggleable(checked, enabled = state.busy.isEmpty(), role = Role.Checkbox) {
                     select(if (it) current + source.id else current - source.id)
                 }) {

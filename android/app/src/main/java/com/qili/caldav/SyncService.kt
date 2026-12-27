@@ -87,7 +87,7 @@ internal class SyncService(
     fun state(readSources: Boolean = true): UiState {
         val who = identity
         val granted = context.allowed()
-        val sources = if (readSources && granted && who.username.isNotEmpty()) PhoneBook(context).sources() else emptyList()
+        val sources = if (readSources && granted && who.username.isNotEmpty()) PhoneBook(context).sources(who.server) else emptyList()
         val authorized = scope
         val selected = sources.filter { it.identity() in authorized }.map { it.id }.toSet()
         return UiState(who.server, who.username, granted, sources, selected,
@@ -126,7 +126,7 @@ internal class SyncService(
         val account = Vault.open(who, prefs.getString("device", "").orEmpty())
         val dav = client(account)
         val book = PhoneBook(context)
-        val available = book.sources()
+        val available = book.sources(account.server)
         val configured = scope
         val selected = available.filter { if (requested == null) it.identity() in configured else it.id in requested }
         val actual = selected.map { it.identity() }.toSet()

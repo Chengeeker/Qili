@@ -338,6 +338,9 @@ npx wrangler deploy dist/index.js --no-bundle --config wrangler.local.jsonc
 | Google 链接无效或返回 `403`、`404` | 复制[非公开 iCal 网址](https://support.google.com/calendar/answer/37648?hl=zh-Hans)，以 `/basic.ics` 结尾。`/calendar/embed` 是展示页面。公开 iCal 地址仅适用于已公开的日历 |
 | Google 已修改，手机上还没变 | 先在栖历点「立即同步」，检查最近同步时间和错误提示，再让手机刷新对应日历。手机与 Google 各自有同步间隔 |
 | 同一日程出现两次 | 检查是否同时导入文件并订阅了同一来源，先在日历列表隐藏其中一个副本核对 |
+| 一键部署按钮提示「无法获取存储库内容」或「提取 GitHub 用户或组织详细信息时出错」 | 改用 Cloudflare 控制台 **Workers & Pages → 连接 GitHub** 直接导入自己的仓库（不要选 Pages），构建命令填 `npm run build`，部署命令填 `npm run deploy:existing` |
+| Workers Builds 部署报 `The database ... could not be found [code: 7404]` | 核对构建变量 `QILI_D1_ID` 是否为同一 Cloudflare 账号下已创建的 D1 **Database ID**（UUID，无引号和多余空格） |
+| 部署成功但仍提示缺少 Worker 密钥 | `SECRET_KEY` 和 `SETUP_TOKEN` 必须填在 **Worker → Settings → Variables and Secrets**（类型选 **Secret**），不要填在 Build variables 里 |
 
 ## 免费额度
 

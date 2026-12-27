@@ -157,7 +157,7 @@ class DavClient internal constructor(
     }
 
     fun put(path: String?, etag: String?, ics: String): Remote = safeCall {
-        if (ics.toByteArray().size > MAX_ICS) throw SyncFailure("单条日程超过 512 KiB，未上传")
+        if (ics.toByteArray().size > MAX_ICS) throw SyncFailure("单条日程超过 512 KiB，未上传", perEvent = true)
         val href = if (path == null && etag == null) {
             // Folded UID lines can occur in long identifiers. Repeating an interrupted creation
             // uses the very same path and can never overwrite the first successful write.
@@ -219,10 +219,11 @@ private fun Response.smallJson(): JSONObject {
 private inline fun <T> OkHttpClient.execute(request: Request, vararg expected: Int, block: (Response) -> T): T {
     newCall(request).execute().use { response ->
         if (response.code !in expected) throw when (response.code) {
+            400 -> SyncFailure("服务器拒绝了该日程格式（400）", perEvent = request.method == "PUT")
             401 -> SyncFailure(if (request.method == "POST") "用户名或密码不正确" else "设备授权无效，请重新登录")
             403 -> SyncFailure("服务器拒绝访问或写入，请检查授权、日程格式和站点防护")
             409, 412 -> SyncFailure("其他设备已更改日程，未覆盖，请重新同步", true)
-            413 -> SyncFailure("日程过大，未上传")
+            413 -> SyncFailure("日程过大，未上传", perEvent = request.method == "PUT")
             429 -> SyncFailure("请求过于频繁，请稍后再试", true)
             in 300..399 -> SyncFailure("服务器发生重定向，请直接填写最终的 HTTPS 地址")
             in 500..599 -> SyncFailure("服务器暂时不可用，请稍后重试", true)
