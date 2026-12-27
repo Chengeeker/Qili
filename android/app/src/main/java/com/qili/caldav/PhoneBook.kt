@@ -91,6 +91,7 @@ class PhoneBook(context: Context) {
     // Query Events, not Instances. One row per series plus its overrides gives
     // unbounded history without expanding infinite recurrences or losing exceptions.
     private fun read(selection: String, args: Array<String>): List<PhoneRow> {
+        val suffixes = calendarSuffixes()
         val raw = query(E.CONTENT_URI, COLUMNS, "($selection) AND ${E.DELETED}=0", args) {
             val calendar = long(E.CALENDAR_ID)
             val id = long(E._ID)
@@ -105,7 +106,9 @@ class PhoneBook(context: Context) {
                 UUID.nameUUIDFromBytes("$seed:$calendar:$id".toByteArray()).toString() + "@qili"
             }
             val zone = if (day) "UTC" else string(E.EVENT_TIMEZONE).ifBlank { TimeZone.getDefault().id }
-            val entry = Entry(uid = uid, title = string(E.TITLE), start = start, end = end,
+            val rawTitle = string(E.TITLE)
+            val title = if (calendar == targetId) rawTitle else enrichTitle(rawTitle, suffixes[calendar])
+            val entry = Entry(uid = uid, title = title, start = start, end = end,
                 allDay = day, zone = zone, location = string(E.EVENT_LOCATION),
                 notes = string(E.DESCRIPTION), rule = normalizeRule(string(E.RRULE)), exdates = string(E.EXDATE),
                 rdates = string(E.RDATE), originalStart = optionalLong(E.ORIGINAL_INSTANCE_TIME),
@@ -277,6 +280,34 @@ class PhoneBook(context: Context) {
     private fun Cursor.optionalLong(key: String): Long? =
         getColumnIndexOrThrow(key).let { if (isNull(it)) null else getLong(it) }
     private fun marks(count: Int) = List(count) { "?" }.joinToString(",")
+
+    private fun calendarSuffixes(): Map<Long, String> = buildMap {
+        query(C.CONTENT_URI, arrayOf(C._ID, C.CALENDAR_DISPLAY_NAME, C.ACCOUNT_NAME, C.NAME),
+            "${C.DELETED}=0", emptyArray()) {
+            val id = long(C._ID)
+            if (id == targetId) return@query
+            val meta = listOf(string(C.CALENDAR_DISPLAY_NAME), string(C.ACCOUNT_NAME), string(C.NAME))
+                .joinToString(" ").lowercase()
+            when {
+                "birthday" in meta || "生日" in meta -> put(id, "的生日")
+                "anniversary" in meta || "纪念日" in meta -> put(id, "纪念日")
+                "countdown" in meta || "倒数日" in meta -> put(id, "倒数日")
+            }
+        }
+    }
+
+    private fun enrichTitle(raw: String, suffix: String?): String {
+        val title = raw.trim()
+        if (title.isEmpty() || suffix == null) return raw
+        val lower = title.lowercase()
+        val alreadyLabeled = when (suffix) {
+            "的生日" -> "生日" in title || "birthday" in lower
+            "纪念日" -> "纪念" in title || "周年" in title || "anniv" in lower
+            "倒数日" -> "倒数" in title || "countdown" in lower
+            else -> false
+        }
+        return if (alreadyLabeled) raw else title + suffix
+    }
 
     private fun normalizeRule(raw: String): String {
         if (raw.isBlank()) return raw
