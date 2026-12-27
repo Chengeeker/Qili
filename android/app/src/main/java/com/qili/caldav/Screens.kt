@@ -405,7 +405,16 @@ private fun Sources(
         },
         enabled = hasWork, refresh = actions::refresh,
         intro = {
-            Heading("已选择 ${current.size} 个日历")
+            val allSelected = sources.isNotEmpty() && current.size == sources.size
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Heading("已选择 ${current.size} 个日历", Modifier.weight(1f))
+                if (sources.isNotEmpty()) {
+                    TextButton(enabled = state.busy.isEmpty(), onClick = {
+                        select(if (allSelected) emptySet() else sources.map { it.id }.toSet())
+                    }) { Text(if (allSelected) "取消全选" else "全选") }
+                }
+            }
             Note("确认后，所选日历的日程和后续修改会上传到栖历。取消勾选可停止同步该来源。")
             if (state.hasSources && current.isEmpty()) {
                 Note("确认后将停用所有外部来源，「栖历 · 个人日历」仍可同步。")
