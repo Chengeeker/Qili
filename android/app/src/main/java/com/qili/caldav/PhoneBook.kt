@@ -96,14 +96,18 @@ class PhoneBook(context: Context) {
             val id = long(E._ID)
             val day = long(E.ALL_DAY) == 1L
             val start = optionalLong(E.DTSTART) ?: throw SyncFailure("日程缺少开始时间，请检查源日历")
-            val end = optionalLong(E.DTEND) ?: start + duration(string(E.DURATION), day)
+            val rawDuration = string(E.DURATION)
+            val rawEnd = optionalLong(E.DTEND)
+            val end = if (rawEnd == null || (rawEnd <= 0L && rawDuration.isNotBlank() && start > 0L)) {
+                start + duration(rawDuration, day)
+            } else rawEnd
             val uid = string(E.UID_2445).ifBlank {
                 UUID.nameUUIDFromBytes("$seed:$calendar:$id".toByteArray()).toString() + "@qili"
             }
             val zone = if (day) "UTC" else string(E.EVENT_TIMEZONE).ifBlank { TimeZone.getDefault().id }
             val entry = Entry(uid = uid, title = string(E.TITLE), start = start, end = end,
                 allDay = day, zone = zone, location = string(E.EVENT_LOCATION),
-                notes = string(E.DESCRIPTION), rule = string(E.RRULE), exdates = string(E.EXDATE),
+                notes = string(E.DESCRIPTION), rule = normalizeRule(string(E.RRULE)), exdates = string(E.EXDATE),
                 rdates = string(E.RDATE), originalStart = optionalLong(E.ORIGINAL_INSTANCE_TIME),
                 cancelled = optionalLong(E.STATUS) == E.STATUS_CANCELED.toLong())
             Raw(id, calendar, string(E._SYNC_ID), optionalLong(E.ORIGINAL_ID),
@@ -273,6 +277,16 @@ class PhoneBook(context: Context) {
     private fun Cursor.optionalLong(key: String): Long? =
         getColumnIndexOrThrow(key).let { if (isNull(it)) null else getLong(it) }
     private fun marks(count: Int) = List(count) { "?" }.joinToString(",")
+
+    private fun normalizeRule(raw: String): String {
+        if (raw.isBlank()) return raw
+        val parts = raw.split(';').filter { it.isNotBlank() }
+        val hasCount = parts.any { it.startsWith("COUNT=", ignoreCase = true) }
+        val hasUntil = parts.any { it.startsWith("UNTIL=", ignoreCase = true) }
+        return if (hasCount && hasUntil) {
+            parts.filterNot { it.startsWith("UNTIL=", ignoreCase = true) }.joinToString(";")
+        } else raw
+    }
 
     private fun duration(raw: String, day: Boolean): Long {
         if (raw.isBlank()) return if (day) DAY else 0L
