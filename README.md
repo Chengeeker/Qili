@@ -143,7 +143,7 @@ ZIP 在浏览器内解压，只上传勾选的日历。多个来源合并到同�
 
 ## 开发与反馈
 
-项目采用 [MIT 许可证](LICENSE)。[提交问题](https://github.com/Chengeeker/Qili/issues)时请附上客户端名称、版本、复现步骤和错误提示，遮盖账号、日程、域名及所有密钥和私密链接。
+项目采用 [MITNC-1.0 许可证](LICENSE)。[提交问题](https://github.com/Chengeeker/Qili/issues)时请附上客户端名称、版本、复现步骤和错误提示，遮盖账号、日程、域名及所有密钥和私密链接。
 
 `npm test` 运行 Node 和内存 SQLite 测试。GitHub Actions 使用隔离 D1 验证打包后的 Worker。查看[部署与验证指南](docs/deploy.md)了解手动安装、升级和 CalDAV 检查步骤。
 

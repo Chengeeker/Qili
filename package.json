@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "description": "栖历 · Personal CalDAV service on Cloudflare Workers and D1",
-  "license": "MIT",
+  "license": "LicenseRef-MITNC-1.0",
   "cloudflare": {
     "bindings": {
       "DB": {
