@@ -11,7 +11,7 @@ import kotlin.math.abs
 internal data class Link(val uid: String, val phone: String, val etag: String)
 internal data class Write(val row: PhoneRow, val event: Entry, val prior: Remote? = null)
 internal data class Cloud(val item: Remote, val event: Entry)
-internal data class Result(val summary: String, val pending: Int)
+internal data class Result(val summary: String, val pending: Int, val warning: String = "")
 private val spaces = Regex("\\s+")
 private fun String.normal() = Normalizer.normalize(trim(), Normalizer.Form.NFC)
     .replace("\r\n", "\n")
@@ -201,6 +201,21 @@ internal class SyncPlan(
         })
     }
 
+    private fun conversionReason(event: Entry, error: Exception): String {
+        val text = listOf(event.title, event.location, event.notes, event.uid)
+        return when {
+            event.allDay && (event.start % DAY != 0L || event.end % DAY != 0L || event.end <= event.start) ->
+                "全天日程时间未对齐整天"
+            event.end < event.start -> "结束时间早于开始时间"
+            text.any { s -> s.any { it.code < 32 && it != '\n' && it != '\r' && it != '\t' } } ->
+                "包含不支持的控制字符"
+            error is java.time.DateTimeException -> "时区或日期格式无法识别（${event.zone.take(32)}）"
+            event.exdates.isNotBlank() || event.rdates.isNotBlank() -> "例外/附加日期格式无法识别"
+            event.rule.isNotBlank() -> "重复规则无法识别"
+            else -> "格式校验未通过（${error.javaClass.simpleName}）"
+        }
+    }
+
     fun apply(
         copies: Set<String>,
         put: (String?, String?, String) -> Remote,
@@ -210,6 +225,8 @@ internal class SyncPlan(
         if (!options.keys.containsAll(copies)) throw SyncFailure("预览已变化，请重新预览")
         var sent = 0
         var received = 0
+        val skipped = mutableListOf<String>()
+        val skippedUids = hashSetOf<String>()
         val writes = uploads + copies.map { options.getValue(it) }
         fun bind(row: PhoneRow, item: Cloud) {
             checkpoint(row.key(), Link(item.event.uid, hash(row.event), item.item.etag))
@@ -221,7 +238,12 @@ internal class SyncPlan(
             val fresh = if (prior == null && already != null) already else {
                 val ics = try {
                     Ical.write(event, prior?.ics).also { Ical.read(it) }
-                } catch (_: Exception) { throw SyncFailure("发现无法转换的日程，请检查时区或重复规则，原件已保留") }
+                } catch (e: Exception) {
+                    val label = event.title.ifBlank { "无标题日程" }.take(30)
+                    skipped += "「$label」(${event.whenLabel()}) · ${conversionReason(event, e)}"
+                    skippedUids += event.uid
+                    continue
+                }
                 val result = put(prior?.path, prior?.etag, ics)
                 sent++
                 Cloud(result, event).also { cloud[event.uid] = it }
@@ -242,7 +264,7 @@ internal class SyncPlan(
         }
         aliases.values.forEach { (row, uid) -> cloud[uid]?.let { bind(row, it) } }
         for ((uid, item) in cloud) {
-            if (uid in blocked || item.event.cancelled) continue
+            if (uid in blocked || uid in skippedUids || item.event.cancelled) continue
             val row = targets[uid]
             if (row != null) {
                 val old = links[row.key()]
@@ -253,8 +275,23 @@ internal class SyncPlan(
             bind(updated, item)
             received++
         }
-        val pending = review.size - copies.size
-        return Result("上传 $sent 条 · 恢复或更新 $received 条 · 跳过重复 $duplicates 条", pending)
+        val pending = review.size - copies.size + skipped.size
+        val summary = buildString {
+            append("上传 $sent 条 · 恢复或更新 $received 条 · 跳过重复 $duplicates 条")
+            if (skipped.isNotEmpty()) append(" · 无法转换 ${skipped.size} 条")
+        }
+        val warning = if (skipped.isEmpty()) "" else buildString {
+            append("${skipped.size} 条日程无法转换，已保留原件并继续同步其余日程：\n")
+            skipped.take(3).forEachIndexed { i, line ->
+                if (i > 0) append('\n')
+                append(line)
+            }
+            if (skipped.size > 3) append("\n另有 ${skipped.size - 3} 条未显示")
+        }
+        return Result(summary, pending, warning)
     }
-    companion object { private const val WINDOW = 15L * 60 * 1000 }
+    companion object {
+        private const val WINDOW = 15L * 60 * 1000
+        private const val DAY = 86_400_000L
+    }
 }

@@ -146,9 +146,13 @@ internal class SyncService(
                 { old, event -> book.save(target, old?.id, event, old) },
                 { id, link -> journal.write(account.key, id, link) })
             val missing = confirmed == null && configured != actual
+            val warning = listOfNotNull(
+                result.warning.takeIf { it.isNotEmpty() },
+                if (missing) "部分来源已改名或不可用，请重新选择来源" else null
+            ).joinToString("\n")
             val editor = prefs.edit().putLong("last", System.currentTimeMillis())
                 .putString("summary", result.summary).putInt("pending", result.pending)
-                .putString("error", if (missing) "部分来源已改名或不可用，请重新选择来源" else "")
+                .putString("error", warning)
             if (confirmed != null) editor.putStringSet("scope", actual)
             editor.persist()
             return scanned

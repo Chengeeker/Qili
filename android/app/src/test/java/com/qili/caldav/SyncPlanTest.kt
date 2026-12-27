@@ -248,4 +248,19 @@ class SyncPlanTest {
         assertEquals(1, f.puts)
         f.assertIdle()
     }
+
+    @Test fun unconvertiblePhoneEventIsSkippedWithDetailsWhileValidEventsSync() {
+        val f = Fake()
+        val bad = event.copy(uid = "bad@qili", title = "异常时区", zone = "Invalid/Zone")
+        val good = event.copy(uid = "good@qili", title = "正常日程", start = start + 7_200_000, end = start + 10_800_000)
+        f.phone[1L] = PhoneRow(1, 10, bad)
+        f.phone[2L] = PhoneRow(2, 10, good)
+        val result = f.run()
+        assertEquals(1, f.puts)
+        assertEquals(listOf(good), f.cloud())
+        assertEquals(1, result.pending)
+        assertTrue(result.summary.contains("无法转换 1 条"))
+        assertTrue(result.warning.contains("异常时区"))
+        assertTrue(result.warning.contains("时区或日期格式无法识别"))
+    }
 }

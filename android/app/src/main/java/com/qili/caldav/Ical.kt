@@ -185,10 +185,12 @@ internal object Ical {
         if (values.isBlank()) return emptyList()
         // CalendarContract uses [zoneId;]date,date and permits multiple groups separated
         // by newlines. Resolve each date independently; a trailing Z always means UTC.
-        return values.lines().map { group ->
+        return values.lines().filter { it.isNotBlank() }.mapNotNull { group ->
             val prefix = group.substringBefore(';', "")
             val zone = if (prefix.isEmpty()) utc else ZoneId.of(prefix)
-            val dates = group.substringAfter(';').split(',').joinToString(",") { value ->
+            val tokens = group.substringAfter(';').split(',').filter { it.isNotBlank() }
+            if (tokens.isEmpty()) return@mapNotNull null
+            val dates = tokens.joinToString(",") { value ->
                 val ms = Field("DATE:" + value).time(zone)
                 if (allDay) value.take(8) else stamp(ms, false, utc)
             }
